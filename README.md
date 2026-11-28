@@ -23,6 +23,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - 500mメッシュ（`mesh500.pmtiles`, 182MB）は GitHub の1ファイル100MB上限を超えるので、現在は載せていない（`scripts/build_tiles.sh` で再生成できる）
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
+- `data/rail.geojson`（4.8MB）・`data/station.geojson`・`data/highway.geojson`：鉄道・駅・高速道路（下記）
 - `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 
@@ -55,3 +56,8 @@ https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html
 総務省「主要財政指標一覧」の全市町村（平成22〜令和6年度。`2010.xls`〜`2024.xlsx` の名前で1フォルダに置く）と全都道府県の Excel から `scripts/build_fiscal.py` で `data/fiscal.json` を作る（.xls の読み込みに xlrd が必要）。
 https://www.soumu.go.jp/iken/shihyo_ichiran.html （政府標準利用規約、出典を書けば商用可）
 政令市の区は市全体の値。2030年以降は独自試算の目安（税収∝65歳未満人口、需要は3割固定＋7割が総人口に比例、起点は最新年度の指数と2025年推計人口。`FIXED` で調整）。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。
+
+## 鉄道・高速道路
+国土数値情報「鉄道データ（N02-24）」「高速道路時系列データ（N06-24）」（CC BY 4.0）の GeoJSON から `scripts/build_transport.py` で `data/rail.geojson`・`data/station.geojson`・`data/highway.geojson` を作る（線は約15mの誤差で間引き）。
+高速道路は現在供用中の区間だけを使う（N06 は時系列データとして使うと非商用になるため、開通年などは載せない）。
+鉄道は事業者種別で 新幹線／JR在来線／私鉄（民営）／公営（地下鉄など）／第三セクター に分けて表示する。データはボタンを押したときに初めて読み込む。

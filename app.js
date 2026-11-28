@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [] };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [] };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -20,6 +20,54 @@
   ];
   const HAZ_ATTR = '出典：「ハザードマップポータルサイト」（国土交通省）';
 
+  // ---- 鉄道・高速道路（国土数値情報 N02 鉄道・N06 高速道路時系列 2024年、CC BY 4.0）
+  // 鉄道の t: 1 新幹線, 2 JR在来線, 3 公営鉄道（地下鉄など）, 4 民営鉄道（私鉄）, 5 第三セクター
+  const TRANSPORT = [
+    { id: 'shinkansen', name: '新幹線', kind: 'rail', t: [1], color: '#f472b6', width: 3 },
+    { id: 'jr', name: 'JR在来線', kind: 'rail', t: [2], color: '#4ade80', width: 2 },
+    { id: 'private', name: '私鉄', kind: 'rail', t: [4], color: '#fb923c', width: 2 },
+    { id: 'public', name: '地下鉄など公営', kind: 'rail', t: [3], color: '#38bdf8', width: 2 },
+    { id: 'third', name: '第三セクター', kind: 'rail', t: [5], color: '#c084fc', width: 2 },
+    { id: 'highway', name: '高速道路', kind: 'road', color: '#facc15', width: 2.5 },
+  ];
+  const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
+  const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
+  const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
+  const DATA_V = 6;
+  let trLoaded = { rail: false, road: false };
+
+  function ensureTransport() {
+    const before = 'muni-hover';
+    const needRail = state.transport.some((id) => TRANSPORT.find((x) => x.id === id).kind === 'rail');
+    if (needRail && !trLoaded.rail) {
+      map.addSource('rail', { type: 'geojson', data: `data/rail.geojson?v=${DATA_V}`, attribution: TR_ATTR });
+      map.addSource('station', { type: 'geojson', data: `data/station.geojson?v=${DATA_V}` });
+      for (const tr of TRANSPORT.filter((x) => x.kind === 'rail')) {
+        map.addLayer({ id: `tr-${tr.id}`, type: 'line', source: 'rail', filter: ['in', ['get', 't'], ['literal', tr.t]],
+          layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+          paint: { 'line-color': tr.color, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, tr.width * 0.5, 10, tr.width, 14, tr.width * 2] } }, before);
+        map.addLayer({ id: `st-${tr.id}`, type: 'circle', source: 'station', minzoom: 10.5, filter: ['in', ['get', 't'], ['literal', tr.t]],
+          layout: { visibility: 'none' },
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5], 'circle-color': '#0b1220',
+            'circle-stroke-color': tr.color, 'circle-stroke-width': 1.5 } }, before);
+      }
+      trLoaded.rail = true;
+    }
+    if (state.transport.includes('highway') && !trLoaded.road) {
+      map.addSource('highway', { type: 'geojson', data: `data/highway.geojson?v=${DATA_V}`, attribution: TR_ATTR });
+      map.addLayer({ id: 'tr-highway-casing', type: 'line', source: 'highway', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 4.5, 14, 8] } }, before);
+      map.addLayer({ id: 'tr-highway', type: 'line', source: 'highway', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': '#facc15', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 10, 2.5, 14, 5] } }, before);
+      trLoaded.road = true;
+    }
+  }
+
+  function trLayerIds(tr) {
+    return tr.kind === 'road' ? ['tr-highway-casing', 'tr-highway'] : [`tr-${tr.id}`, `st-${tr.id}`];
+  }
+  const shownTrLayers = () => TRANSPORT.filter((tr) => state.transport.includes(tr.id)).flatMap(trLayerIds).filter((id) => map.getLayer(id));
+
   // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards
   function readHash() {
     const p = location.hash.replace(/^#/, '').split('/');
@@ -30,6 +78,7 @@
     if (['density', 'change', 'aging', 'fiscal'].includes(p[2])) state.metric = p[2];
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
+    if (p[8]) state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -195,6 +244,10 @@
     for (const h of HAZARDS) {
       h.tiles.forEach((_, i) => map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none'));
     }
+    ensureTransport();
+    for (const tr of TRANSPORT) {
+      for (const id of trLayerIds(tr)) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.transport.includes(tr.id) ? 'visible' : 'none');
+    }
     map.setPaintProperty('muni-line', 'line-opacity', isMesh ? 0.35 : 0.8);
     map.setPaintProperty('muni-line', 'line-color', isMesh ? '#64748b' : '#0b1220');
     drawLegend();
@@ -218,6 +271,21 @@
     if (!b) return;
     const v = b.dataset.v;
     state.hazards = state.hazards.includes(v) ? state.hazards.filter((x) => x !== v) : [...state.hazards, v];
+    syncUI(); render();
+  });
+
+  const trBox = $('transport');
+  for (const tr of TRANSPORT) {
+    const b = document.createElement('button');
+    b.dataset.v = tr.id;
+    b.innerHTML = `<i style="background:${tr.color}"></i>${tr.name}`;
+    trBox.appendChild(b);
+  }
+  trBox.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const v = b.dataset.v;
+    state.transport = state.transport.includes(v) ? state.transport.filter((x) => x !== v) : [...state.transport, v];
     syncUI(); render();
   });
 
@@ -252,6 +320,7 @@
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g]));
     }
     for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
+    for (const b of $('transport').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
   }
 
   function setYear(y) {
@@ -422,7 +491,33 @@
     return { main, lines };
   }
 
+  function trTip(e) {
+    const layers = shownTrLayers();
+    if (!layers.length) return false;
+    const box = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
+    const fs = map.queryRenderedFeatures(box, { layers });
+    if (!fs.length) return false;
+    const st = fs.find((f) => f.layer.type === 'circle');
+    const f = st || fs[0];
+    const p = f.properties;
+    let html;
+    if (st) html = `<div class="n">${p.n}駅</div><div class="d">${p.o}　${p.l}</div><div class="d">${RAIL_TYPE[p.t]}</div>`;
+    else if (f.source === 'highway') html = `<div class="n">${p.n}</div><div class="d">${HW_TYPE[p.c] || '高速道路'}</div>`;
+    else {
+      const names = [...new Set(fs.filter((x) => x.source === 'rail').map((x) => `${x.properties.o}　${x.properties.n}`))].slice(0, 4);
+      html = `<div class="n">${names[0]}</div>` + names.slice(1).map((n) => `<div class="d">${n}</div>`).join('') + `<div class="d">${RAIL_TYPE[p.t]}</div>`;
+    }
+    if (hoverId !== null) { map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false }); hoverId = null; }
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const r = map.getContainer().getBoundingClientRect();
+    tip.style.left = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(e.point.y + 14, r.height - tip.offsetHeight - 8) + 'px';
+    return true;
+  }
+
   map.on('mousemove', (e) => {
+    if (trTip(e)) return;
     const isMesh = showMesh();
     const layers = isMesh ? MESH_LAYERS.filter((id) => map.getLayer(id)) : ['muni-fill'];
     const f = map.queryRenderedFeatures(e.point, { layers })[0];
@@ -457,7 +552,8 @@
   function writeHash() {
     const c = map.getCenter();
     const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
-      (state.hazards.length ? '/' + state.hazards.join(',') : '');
+      (state.hazards.length || state.transport.length ? '/' + (state.hazards.join(',') || '-') : '') +
+      (state.transport.length ? '/' + state.transport.join(',') : '');
     history.replaceState(null, '', h);
   }
   map.on('moveend', writeHash);
