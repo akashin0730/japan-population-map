@@ -61,3 +61,8 @@ https://www.soumu.go.jp/iken/shihyo_ichiran.html （政府標準利用規約、�
 国土数値情報「鉄道データ（N02-24）」「高速道路時系列データ（N06-24）」（CC BY 4.0）の GeoJSON から `scripts/build_transport.py` で `data/rail.geojson`・`data/station.geojson`・`data/highway.geojson` を作る（線は約15mの誤差で間引き）。
 高速道路は現在供用中の区間だけを使う（N06 は時系列データとして使うと非商用になるため、開通年などは載せない）。
 鉄道は事業者種別で 新幹線／JR在来線／私鉄（民営）／公営（地下鉄など）／第三セクター に分けて表示する。データはボタンを押したときに初めて読み込む。
+
+## 計画・工事中の路線
+`scripts/planned_routes.py` で `data/planned.geojson` を作る。主な高速道路・鉄道の計画（19件）を、各事業者・国の発表や報道（2026年11月時点）をもとに手作業でまとめたもの。
+線は駅・インターチェンジを結んだ概略ルートで、実際の位置とは異なる。属性は `k`（road/rail）、`n`（名称）、`sec`（区間）、`s`（b=事業中、p=未着工の計画）、`open`（開業・開通時期の説明）、`src`（出典URL）。
+OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接続できなかったため使っていない。追加・修正はスクリプトの一覧を直して再実行する。

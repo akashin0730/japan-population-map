@@ -29,12 +29,13 @@
     { id: 'public', name: '地下鉄など公営', kind: 'rail', t: [3], color: '#38bdf8', width: 2 },
     { id: 'third', name: '第三セクター', kind: 'rail', t: [5], color: '#c084fc', width: 2 },
     { id: 'highway', name: '高速道路', kind: 'road', color: '#facc15', width: 2.5 },
+    { id: 'planned', name: '計画・工事中', kind: 'plan', color: '#f8fafc', width: 3 },
   ];
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 6;
-  let trLoaded = { rail: false, road: false };
+  const DATA_V = 7;
+  let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
     const before = 'muni-hover';
@@ -61,9 +62,23 @@
         paint: { 'line-color': '#facc15', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 10, 2.5, 14, 5] } }, before);
       trLoaded.road = true;
     }
+    if (state.transport.includes('planned') && !trLoaded.plan) {
+      // 計画・工事中の路線（手作業でまとめた概略ルート）: 道路は黄、鉄道はピンクの破線。未着工の計画は細く薄く
+      map.addSource('planned', { type: 'geojson', data: `data/planned.geojson?v=${DATA_V}`,
+        attribution: '計画路線：各事業者・国の発表をもとに作成（概略ルート）' });
+      map.addLayer({ id: 'tr-planned-casing', type: 'line', source: 'planned', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 4, 12, 9], 'line-opacity': 0.8 } }, before);
+      map.addLayer({ id: 'tr-planned', type: 'line', source: 'planned', layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': ['case', ['==', ['get', 'k'], 'road'], '#facc15', '#f472b6'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', ['==', ['get', 's'], 'p'], 1.5, 2.5], 12, ['case', ['==', ['get', 's'], 'p'], 3.5, 5.5]],
+          'line-opacity': ['case', ['==', ['get', 's'], 'p'], 0.75, 1],
+          'line-dasharray': [1.5, 1.2] } }, before);
+      trLoaded.plan = true;
+    }
   }
 
   function trLayerIds(tr) {
+    if (tr.kind === 'plan') return ['tr-planned-casing', 'tr-planned'];
     return tr.kind === 'road' ? ['tr-highway-casing', 'tr-highway'] : [`tr-${tr.id}`, `st-${tr.id}`];
   }
   const shownTrLayers = () => TRANSPORT.filter((tr) => state.transport.includes(tr.id)).flatMap(trLayerIds).filter((id) => map.getLayer(id));
@@ -498,10 +513,14 @@
     const fs = map.queryRenderedFeatures(box, { layers });
     if (!fs.length) return false;
     const st = fs.find((f) => f.layer.type === 'circle');
-    const f = st || fs[0];
+    const pl = fs.find((f) => f.source === 'planned');
+    const f = st || pl || fs[0];
     const p = f.properties;
     let html;
-    if (st) html = `<div class="n">${p.n}駅</div><div class="d">${p.o}　${p.l}</div><div class="d">${RAIL_TYPE[p.t]}</div>`;
+    if (!st && pl) html = `<div class="n">${p.n}</div><div class="d">${p.sec}</div>` +
+      `<div class="d">${p.s === 'p' ? '計画（未着工）' : '事業中（工事中を含む）'}</div><div class="v sm">${p.open}</div>` +
+      '<div class="d">線は概略ルートです</div>';
+    else if (st) html = `<div class="n">${p.n}駅</div><div class="d">${p.o}　${p.l}</div><div class="d">${RAIL_TYPE[p.t]}</div>`;
     else if (f.source === 'highway') html = `<div class="n">${p.n}</div><div class="d">${HW_TYPE[p.c] || '高速道路'}</div>`;
     else {
       const names = [...new Set(fs.filter((x) => x.source === 'rail').map((x) => `${x.properties.o}　${x.properties.n}`))].slice(0, 4);
