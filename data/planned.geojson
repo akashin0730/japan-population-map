@@ -1,0 +1,613 @@
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "圏央道",
+"sec": "大栄JCT〜松尾横芝IC（約18.5km）",
+"s": "b",
+"open": "大栄JCT〜多古ICは2026年11月7日開通予定と発表。多古IC〜松尾横芝ICは2026年度中の見込み",
+"src": "https://www.e-nexco.co.jp/pressroom/kanto/2026/0831/00016557.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+140.3922,
+35.8103
+],
+[
+140.47,
+35.74
+],
+[
+140.4383,
+35.6628
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "横浜環状南線（圏央道）",
+"sec": "釜利谷JCT〜栄IC・JCT（約8.9km）",
+"s": "b",
+"open": "開通時期は見直し中（未定）",
+"src": "https://www.city.yokohama.lg.jp/kurashi/machizukuri-kankyo/doro/kousokudoro/jigyoutyu.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.6185,
+35.348
+],
+[
+139.585,
+35.356
+],
+[
+139.553,
+35.36
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "横浜湘南道路（圏央道）",
+"sec": "栄IC・JCT〜藤沢IC（約7.5km）",
+"s": "b",
+"open": "開通時期は見直し中（未定）",
+"src": "https://www.city.yokohama.lg.jp/kurashi/machizukuri-kankyo/doro/kousokudoro/jigyoutyu.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.553,
+35.36
+],
+[
+139.5,
+35.352
+],
+[
+139.4472,
+35.3477
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "新東名高速道路",
+"sec": "新秦野IC〜新御殿場IC（約25km）",
+"s": "b",
+"open": "2027年度の目安から見直し中。トンネル貫通後に開通時期を公表予定",
+"src": "https://trafficnews.jp/post/123376"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.1559,
+35.3858
+],
+[
+139.03,
+35.37
+],
+[
+138.911,
+35.3277
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "東京外かく環状道路（外環道）",
+"sec": "大泉JCT〜中央JCT〜東名JCT（約16km）",
+"s": "b",
+"open": "開通時期は未定（2020年の調布の陥没事故以降、東名側の掘進が停止）",
+"src": "https://www.e-nexco.co.jp/road_info/open_schedule/kanto/kanto12.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.5983,
+35.759
+],
+[
+139.574,
+35.686
+],
+[
+139.6,
+35.621
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "新名神高速道路",
+"sec": "大津JCT〜城陽JCT・IC（約25km）",
+"s": "b",
+"open": "開通時期は未定（2024年12月に「完成まで少なくとも4年以上」と公表）",
+"src": "https://trafficnews.jp/post/499013"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+135.96,
+34.93
+],
+[
+135.86,
+34.88
+],
+[
+135.7619,
+34.8466
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "新名神高速道路",
+"sec": "八幡京田辺JCT〜高槻JCT（約10.7km）",
+"s": "b",
+"open": "2027年度の開通目標と報道",
+"src": "https://kuruma-news.jp/post/716304"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+135.724,
+34.8433
+],
+[
+135.68,
+34.85
+],
+[
+135.6263,
+34.8669
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "road",
+"n": "東海環状自動車道",
+"sec": "養老IC〜北勢IC（約18km）",
+"s": "b",
+"open": "2026年度開通の見通し（用地取得等が順調な場合）",
+"src": "https://www.pref.mie.lg.jp/common/content/000879267.pdf"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+136.5781,
+35.2876
+],
+[
+136.57,
+35.21
+],
+[
+136.56,
+35.14
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "北海道新幹線",
+"sec": "新函館北斗〜札幌（約212km）",
+"s": "b",
+"open": "2038年度末頃の見込み（さらに遅れる可能性が議論されている）",
+"src": "https://www.mlit.go.jp/tetudo/content/001880173.pdf"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+140.6488,
+41.9048
+],
+[
+140.275,
+42.2525
+],
+[
+140.3755,
+42.513
+],
+[
+140.7456,
+42.9026
+],
+[
+140.95,
+43.16
+],
+[
+141.3496,
+43.0684
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "リニア中央新幹線",
+"sec": "品川〜名古屋（約286km）",
+"s": "b",
+"open": "開業時期は未定（当初2027年。2037年以降との報道）",
+"src": "https://www.mlit.go.jp/tetudo/tetudo_tk9_000035.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.738,
+35.6277
+],
+[
+139.343,
+35.596
+],
+[
+138.58,
+35.59
+],
+[
+137.86,
+35.5
+],
+[
+137.47,
+35.47
+],
+[
+136.8813,
+35.1711
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "リニア中央新幹線",
+"sec": "名古屋〜新大阪",
+"s": "p",
+"open": "未着工。ルート（奈良市付近経由）検討中",
+"src": "https://www.mlit.go.jp/tetudo/tetudo_tk9_000035.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+136.8813,
+35.1711
+],
+[
+136.25,
+34.85
+],
+[
+135.8194,
+34.6816
+],
+[
+135.5023,
+34.7344
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "北陸新幹線",
+"sec": "敦賀〜新大阪（小浜・京都ルート）",
+"s": "p",
+"open": "未着工。2026年11月に国の小委員会で着工条件の確認を開始",
+"src": "https://www.mlit.go.jp/report/press/tetsudo01_hh_000265.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+136.0764,
+35.6448
+],
+[
+135.7467,
+35.4915
+],
+[
+135.7598,
+34.9869
+],
+[
+135.7273,
+34.8326
+],
+[
+135.5023,
+34.7344
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "羽田空港アクセス線（東山手ルート）",
+"sec": "田町付近〜羽田空港",
+"s": "b",
+"open": "2031年度開業目標（JR東日本）",
+"src": "https://sp.m.jiji.com/english/show/25586"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.7476,
+35.6458
+],
+[
+139.765,
+35.6
+],
+[
+139.786,
+35.549
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "なにわ筋線",
+"sec": "大阪（うめきた）〜JR難波・南海新今宮",
+"s": "b",
+"open": "2031年春（2030年度）開業目標",
+"src": "https://tabiris.com/archives/newline2026-1/"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+135.494,
+34.705
+],
+[
+135.4874,
+34.6914
+],
+[
+135.493,
+34.681
+],
+[
+135.4951,
+34.6656
+],
+[
+135.5007,
+34.6502
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "東京メトロ有楽町線（延伸）",
+"sec": "豊洲〜住吉（約5.2km）",
+"s": "b",
+"open": "2030年代半ば開業目標（2024年11月工事着手）",
+"src": "https://www.toshiseibi.metro.tokyo.lg.jp/bunyabetsu/kotsu_butsuryu/bunkisen_toyosu_sumiyoshi.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.7958,
+35.654
+],
+[
+139.806,
+35.661
+],
+[
+139.8164,
+35.6695
+],
+[
+139.818,
+35.681
+],
+[
+139.8158,
+35.6893
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "東京メトロ南北線（延伸）",
+"sec": "白金高輪〜品川（約2.5km）",
+"s": "b",
+"open": "2030年代半ば開業目標",
+"src": "https://www.toshiseibi.metro.tokyo.lg.jp/bunyabetsu/kotsu_butsuryu/bunkisen_toyosu_sumiyoshi.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.7339,
+35.6424
+],
+[
+139.736,
+35.635
+],
+[
+139.738,
+35.6277
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "大阪モノレール（延伸）",
+"sec": "門真市〜瓜生堂（約8.9km）",
+"s": "b",
+"open": "2033年頃開業の見込み（当初2029年から延期）",
+"src": "https://www.pref.osaka.lg.jp/o130090/toshikotsu/osakamonorail-enshin/index.html"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+135.584,
+34.7383
+],
+[
+135.5919,
+34.7164
+],
+[
+135.5985,
+34.6988
+],
+[
+135.6055,
+34.6786
+],
+[
+135.604,
+34.664
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "多摩モノレール（延伸）",
+"sec": "上北台〜箱根ケ崎（約7km）",
+"s": "b",
+"open": "2030年代半ば開業目標（2025年11月事業着手）",
+"src": "https://www.metro.tokyo.lg.jp/information/press/2025/11/2025112701"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.4159,
+35.746
+],
+[
+139.38,
+35.758
+],
+[
+139.3466,
+35.7713
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"k": "rail",
+"n": "都心部・臨海地域地下鉄",
+"sec": "東京〜有明・東京ビッグサイト（約6.1km）",
+"s": "p",
+"open": "2040年頃の開業見込み（事業化に向けて準備中）",
+"src": "https://tabiris.com/railproject/archives/rinkai/"
+},
+"geometry": {
+"type": "LineString",
+"coordinates": [
+[
+139.7681,
+35.681
+],
+[
+139.766,
+35.672
+],
+[
+139.771,
+35.664
+],
+[
+139.7767,
+35.6587
+],
+[
+139.78,
+35.651
+],
+[
+139.786,
+35.646
+],
+[
+139.7906,
+35.6298
+]
+]
+}
+}
+]
+}
