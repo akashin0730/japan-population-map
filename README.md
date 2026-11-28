@@ -23,7 +23,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - 500mメッシュ（`mesh500.pmtiles`, 182MB）は GitHub の1ファイル100MB上限を超えるので、現在は載せていない（`scripts/build_tiles.sh` で再生成できる）
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
-- `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」令和6年度、`scripts/build_fiscal.py` で作成）
+- `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 
 ## 属性
@@ -52,6 +52,6 @@ https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html
 液状化・大規模盛土造成地・ため池は規約上「第三者が権利を有するもの」とされているので入れていない。
 
 ## 財政力指数
-総務省「主要財政指標一覧」（令和6年度）の全市町村・全都道府県の Excel から `scripts/build_fiscal.py` で `data/fiscal.json` を作る。
+総務省「主要財政指標一覧」の全市町村（平成22〜令和6年度。`2010.xls`〜`2024.xlsx` の名前で1フォルダに置く）と全都道府県の Excel から `scripts/build_fiscal.py` で `data/fiscal.json` を作る（.xls の読み込みに xlrd が必要）。
 https://www.soumu.go.jp/iken/shihyo_ichiran.html （政府標準利用規約、出典を書けば商用可）
-政令市の区は市全体の値。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。
+政令市の区は市全体の値。2030年以降は独自試算の目安（税収∝65歳未満人口、需要は3割固定＋7割が総人口に比例、起点は最新年度の指数と2025年推計人口。`FIXED` で調整）。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。
