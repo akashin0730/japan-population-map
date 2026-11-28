@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -89,6 +89,10 @@
     <div class="chips" id="infra" aria-label="インフラを重ねる"></div>
   </div>
   <p id="infraNote" class="hint" hidden>橋・トンネルは、もう少し拡大すると表示されます。</p>
+  <div id="dcLegend" class="hint" hidden>
+    <span class="dc-key"><i class="op"></i>稼働中</span><span class="dc-key"><i class="uc"></i>建設中</span><span class="dc-key"><i class="pl"></i>計画・構想</span>
+    <div>報道や事業者・自治体の発表から手作業で集めた主なもの（2026年11月時点・すべてではありません）。円の大きさは電力の規模、位置は市区町村くらいの目安です。点をクリックすると出典が開きます。</div>
+  </div>
 
   <div class="hz">
     <span class="label">建物</span>
@@ -118,8 +122,9 @@
     <p>「旧耐震の割合」は総務省「令和5年住宅・土地統計調査」（2023年10月時点）の、建築時期別の住宅数から、1980年以前に建てられた住宅の割合を出したものです。1981年6月より前の旧耐震基準で建てられた住宅の目安です（調査の区切りが年単位のため、1981年築は含みません）。建築時期がわからない住宅は除いています。調査の対象は市・区と人口1万5千人以上の町村で、それ以外は灰色です。政令指定都市は区ごとの値です。</p>
     <p>「建物の形」は国土地理院のベクトルタイル（地理院地図Vector）の建物で、拡大すると表示されます。色は種類（白：普通建物、水色：堅ろう建物、紫：高層建物）で、建物ごとの築年は入っていません。</p>
     <p>「建物ごとの築年」は国土交通省の3D都市モデル「PLATEAU」の建物の建築年（bldg:yearOfConstruction）で色分けしたものです。建築年が入っている110都市だけで、都市ごとに入っている割合は違います（年が入っていない建物は灰色）。建築年の多くは自治体の都市計画基礎調査などによるもので、実際と違う場合があります。</p>
-    <p>指標の「白地図」は色分けを出さず、国土地理院の地理院タイル（白地図）だけを表示します。「地名」は国土地理院のベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
+    <p>指標の「白地図」は色分けを出さず、国土地理院の地理院タイル（白地図）に、山の陰影（地理院タイル「陰影起伏図」）と川・湖（地理院地図Vector）を重ねて表示します。「地名」は国土地理院のベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
     <p>「施設」の橋・トンネルは国土地理院のベクトルタイル（地理院地図Vector）の道路・鉄道のうち「橋・高架」「トンネル」の区間で、拡大すると出ます（高架道路も橋に含みます）。ダム・港は同じベクトルタイルの注記（名前の付いた主なもの：ダム634、港318）、空港は国土数値情報「空港データ」（2021年、商用可）です。</p>
+    <p>「データセンター」は、事業者・自治体の発表や報道（2026年11月時点）をもとに、稼働中・建設中・計画中の主なもの（39件）を手作業でまとめた一覧です（scripts/datacenters.py）。すべてを網羅したものではなく、位置は市区町村や工業団地くらいの目安です。状況や電力の規模は出典の時点の情報で、報道だけの構想も含みます。点をクリックすると出典のページが開きます。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -135,6 +140,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

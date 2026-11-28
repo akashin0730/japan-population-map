@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 11;
+  const DATA_V = 12;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -180,6 +180,24 @@
     for (const id of ['labels-muni', 'labels-town']) map.moveLayer(id);
   }
 
+  // ---- 白地図の地形: 陰影起伏図（地理院タイル）と川・湖（地理院ベクトルタイル）。橋やトンネルの場所を分かりやすくする
+  let terrainLoaded = false;
+  function ensureTerrain() {
+    if (!isBlank() && !terrainLoaded) return;
+    if (!terrainLoaded) {
+      map.addSource('hillshade', { type: 'raster', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 2, maxzoom: 16,
+        attribution: '陰影：地理院タイル（陰影起伏図）' });
+      if (!map.getSource('gsibv')) map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
+        minzoom: 4, maxzoom: 16, attribution: '川・地名・建物など：国土地理院ベクトルタイル（地理院地図Vector）' });
+      map.addLayer({ id: 'terrain-shade', type: 'raster', source: 'hillshade', paint: { 'raster-opacity': 0.4 } }, 'land');
+      map.addLayer({ id: 'terrain-water', type: 'fill', source: 'gsibv', 'source-layer': 'waterarea', paint: { 'fill-color': '#bfdbfe' } }, 'land');
+      map.addLayer({ id: 'terrain-river', type: 'line', source: 'gsibv', 'source-layer': 'river',
+        paint: { 'line-color': '#60a5fa', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 1.5, 16, 3] } }, 'land');
+      terrainLoaded = true;
+    }
+    for (const id of ['terrain-shade', 'terrain-water', 'terrain-river']) map.setLayoutProperty(id, 'visibility', isBlank() ? 'visible' : 'none');
+  }
+
   // ---- インフラ: 橋・トンネル（国土地理院ベクトルタイルの道路・鉄道）、ダム・港（同 注記）、空港（国土数値情報 C28、商用可）
   // 道路 ftCode: 2703/2713/2723 橋・高架、2704/2714/2724 トンネル。鉄道 railState: 1 橋・高架、2/'トンネル' トンネル
   const INFRA = [
@@ -188,11 +206,12 @@
     { id: 'dam', name: 'ダム', color: '#38bdf8' },
     { id: 'port', name: '港', color: '#2dd4bf' },
     { id: 'airport', name: '空港', color: '#f8fafc' },
+    { id: 'dc', name: 'データセンター', color: '#ec4899' },
   ];
   const INFRA_LINE_MIN = 11;
   const BRIDGE_ROAD = [2703, 2713, 2723], TUNNEL_ROAD = [2704, 2714, 2724];
   let infraLoaded = false;
-  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label'].filter((id) => map.getLayer(id));
+  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label'].filter((id) => map.getLayer(id));
   function ensureInfra() {
     if (!state.infra.length && !infraLoaded) return;
     if (!infraLoaded) {
@@ -220,9 +239,24 @@
       map.addLayer({ id: 'inf-pt-label', type: 'symbol', source: 'infra', minzoom: 8,
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
+      // データセンター: 手作業でまとめた一覧（scripts/datacenters.py）。稼働中は塗りつぶし、建設中は薄く、計画は輪だけ
+      map.addSource('dc', { type: 'geojson', data: `data/datacenters.geojson?v=${DATA_V}` });
+      const mwR = (k) => ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 20], 0, 3.5 * k, 50, 6 * k, 500, 13 * k];
+      map.addLayer({ id: 'dc-pt', type: 'circle', source: 'dc',
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, mwR(0.7), 10, mwR(1.3)],
+          'circle-color': ['match', ['get', 's'], 'op', '#ec4899', 'uc', '#f9a8d4', 'rgba(236,72,153,0.08)'],
+          'circle-stroke-color': ['match', ['get', 's'], 'pl', '#ec4899', '#0b1220'],
+          'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 1.2] } });
+      map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 9,
+        layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true },
+        paint: { 'text-color': '#f9a8d4', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       infraLoaded = true;
     }
     const on = (id) => state.infra.includes(id);
+    for (const id of ['dc-pt', 'dc-label']) map.setLayoutProperty(id, 'visibility', on('dc') ? 'visible' : 'none');
+    map.setPaintProperty('dc-label', 'text-color', isBlank() ? '#9d174d' : '#f9a8d4');
+    map.setPaintProperty('dc-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
+    $('dcLegend').hidden = !on('dc');
     map.setLayoutProperty('inf-bridge-road', 'visibility', on('bridge') ? 'visible' : 'none');
     map.setLayoutProperty('inf-bridge-rail', 'visibility', on('bridge') ? 'visible' : 'none');
     map.setLayoutProperty('inf-tunnel-road', 'visibility', on('tunnel') ? 'visible' : 'none');
@@ -234,7 +268,7 @@
     }
     map.setPaintProperty('inf-pt-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
     map.setPaintProperty('inf-pt-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
-    for (const id of ['inf-pt', 'inf-pt-label']) map.moveLayer(id);
+    for (const id of ['inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) map.moveLayer(id);
   }
 
   // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards/transport/buildings
@@ -456,6 +490,7 @@
     ensureLabels();
     ensureInfra();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
+    ensureTerrain();
     // 白地図のタイルはズーム5から。それより引いたときは陸地を薄い灰色で塗る
     map.setPaintProperty('land', 'fill-color', isBlank() ? '#e2e8f0' : '#1e293b');
     map.setPaintProperty('land', 'fill-opacity', isBlank() ? ['interpolate', ['linear'], ['zoom'], 4.8, 1, 5.5, 0] : 1);
@@ -620,7 +655,7 @@
   }
 
   function drawLegend() {
-    if (isBlank()) { $('legend').innerHTML = '<div class="note">色分けなし（背景：国土地理院の白地図）。災害・交通・建物などを重ねて見るときに使えます。</div>'; return; }
+    if (isBlank()) { $('legend').innerHTML = '<div class="note">色分けなし（背景：国土地理院の白地図・陰影起伏図・川）。災害・交通・建物などを重ねて見るときに使えます。</div>'; return; }
     const s = SCALES[state.metric];
     const title = state.metric === 'change' ? `増減率（${state.base}年比）`
       : isFiscal() ? (fiscalEstIdx() >= 0 ? `財政力指数の目安（${state.year}年・独自試算）` : `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）`) : s.title;
@@ -810,7 +845,12 @@
     if (!f) return false;
     const p = f.properties, id = f.layer.id;
     let html;
-    if (id === 'inf-pt') {
+    if (id === 'dc-pt') {
+      const st = { op: '稼働中', uc: '建設中', pl: '計画・構想' }[p.s];
+      html = `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div>` +
+        `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
+        `<div class="d">出典：${new URL(p.src).hostname}（クリックで開く）</div><div class="d">位置は市区町村くらいの目安です</div>`;
+    } else if (id === 'inf-pt') {
       const kind = { dam: 'ダム', port: '港', airport: '空港' }[p.k];
       html = `<div class="n">${p.n}</div><div class="d">${kind}${p.t ? `（${p.t}）` : ''}</div>` + (p.r ? `<div class="d">滑走路 ${p.r.toLocaleString('ja-JP')}m</div>` : '') +
         `<div class="d">出典：${p.k === 'airport' ? '国土数値情報（空港）' : '国土地理院ベクトルタイル'}</div>`;
@@ -871,6 +911,12 @@
     return true;
   }
 
+  map.on('click', 'dc-pt', (e) => {
+    const src = e.features[0] && e.features[0].properties.src;
+    if (src && /^https:\/\//.test(src)) window.open(src, '_blank', 'noopener');
+  });
+  map.on('mouseenter', 'dc-pt', () => { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'dc-pt', () => { map.getCanvas().style.cursor = ''; });
   map.on('mousemove', (e) => {
     if (trTip(e)) return;
     if (infraTip(e)) return;
