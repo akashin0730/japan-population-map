@@ -88,4 +88,4 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - ダム・港：同じベクトルタイルの注記（annoCtg 521 ダム、431 港）を `scripts/gsi_labels.py` で全国のズーム11タイルから取り出した点（名前の付いた主なもの）。国土数値情報のダム・港湾データは「非商用」のため使っていない。
 - 空港：国土数値情報「空港データ（C28、2021年）」（商用可）の供用中の空港。
 - `scripts/build_infra.py` で `data/infra.geojson` にまとめる。
-- データセンター：商用利用できる所在地のオープンデータがないため、事業者・自治体の発表や報道（2026年11月時点）を見て主なもの39件を手作業でまとめた（`scripts/datacenters.py` → `data/datacenters.geojson`）。事実（事業者・場所・状況・MW・時期）だけを自分の言葉で書き、項目ごとに出典URLを付ける。位置は市区町村・工業団地くらいの目安。網羅的ではないので、新しい発表があったら `DC` のリストに足して作り直す。
+- データセンター：`scripts/datacenters.py` → `data/datacenters.geojson`（約300件）。(1) Japan Data Center Watch の公開施設台帳 API（CSV・GeoJSON。利用条件は出典表示とリンク）、(2) 日本データセンター協会（JDCC）の会員のデータセンター一覧（既存の拠点。市区町村名から `scripts/muni_label_points.json`＝地理院地図Vector の市区町村名の注記の位置で目安の位置を付ける。都道府県までのものは除く）、(3) この2つにない建設中・計画を手作業で補った `MANUAL`。重なる施設は (1) を残す。同じ場所に重なる点は少しずらす。作り直すときは `python3 scripts/datacenters.py`（japandatacenter.org と www.jdcc.or.jp に接続できること）。

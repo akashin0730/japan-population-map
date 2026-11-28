@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 12;
+  const DATA_V = 13;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -240,14 +240,15 @@
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       // データセンター: 手作業でまとめた一覧（scripts/datacenters.py）。稼働中は塗りつぶし、建設中は薄く、計画は輪だけ
-      map.addSource('dc', { type: 'geojson', data: `data/datacenters.geojson?v=${DATA_V}` });
-      const mwR = (k) => ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 20], 0, 3.5 * k, 50, 6 * k, 500, 13 * k];
+      map.addSource('dc', { type: 'geojson', data: `data/datacenters.geojson?v=${DATA_V}`,
+        attribution: 'データセンター：<a href="https://japandatacenter.org" target="_blank" rel="noopener">Japan Data Center Watch</a>・<a href="https://www.jdcc.or.jp/dclist/" target="_blank" rel="noopener">日本データセンター協会</a>・各社の発表や報道' });
+      const mwR = (k) => ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 3], 0, 3 * k, 50, 6 * k, 500, 13 * k];
       map.addLayer({ id: 'dc-pt', type: 'circle', source: 'dc',
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, mwR(0.7), 10, mwR(1.3)],
           'circle-color': ['match', ['get', 's'], 'op', '#ec4899', 'uc', '#f9a8d4', 'rgba(236,72,153,0.08)'],
           'circle-stroke-color': ['match', ['get', 's'], 'pl', '#ec4899', '#0b1220'],
           'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 1.2] } });
-      map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 9,
+      map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 11,
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f9a8d4', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       infraLoaded = true;
@@ -848,8 +849,9 @@
     if (id === 'dc-pt') {
       const st = { op: '稼働中', uc: '建設中', pl: '計画・構想' }[p.s];
       html = `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div>` +
-        `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
-        `<div class="d">出典：${new URL(p.src).hostname}（クリックで開く）</div><div class="d">位置は市区町村くらいの目安です</div>`;
+        `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW${p.mt ? `（${p.mt}）` : ''}` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
+        `<div class="d">出典：${{ jdcw: 'Japan Data Center Watch', jdcc: '日本データセンター協会の一覧' }[p.ref] || new URL(p.src).hostname}（クリックで開く）</div>` +
+        `<div class="d">${p.pp === 'block' ? '位置は街区くらいの目安です' : '位置は市区町村くらいの目安です'}</div>`;
     } else if (id === 'inf-pt') {
       const kind = { dam: 'ダム', port: '港', airport: '空港' }[p.k];
       html = `<div class="n">${p.n}</div><div class="d">${kind}${p.t ? `（${p.t}）` : ''}</div>` + (p.r ? `<div class="d">滑走路 ${p.r.toLocaleString('ja-JP')}m</div>` : '') +
