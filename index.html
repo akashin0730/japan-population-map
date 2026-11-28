@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -85,6 +85,12 @@
   </div>
 
   <div class="hz">
+    <span class="label">施設</span>
+    <div class="chips" id="infra" aria-label="インフラを重ねる"></div>
+  </div>
+  <p id="infraNote" class="hint" hidden>橋・トンネルは、もう少し拡大すると表示されます。</p>
+
+  <div class="hz">
     <span class="label">建物</span>
     <div class="chips" id="buildings">
       <button id="oldhouse" aria-pressed="false" title="1980年以前に建てられた住宅の割合で市区町村を色分け"><i class="area"></i>旧耐震の割合</button>
@@ -113,6 +119,7 @@
     <p>「建物の形」は国土地理院のベクトルタイル（地理院地図Vector）の建物で、拡大すると表示されます。色は種類（白：普通建物、水色：堅ろう建物、紫：高層建物）で、建物ごとの築年は入っていません。</p>
     <p>「建物ごとの築年」は国土交通省の3D都市モデル「PLATEAU」の建物の建築年（bldg:yearOfConstruction）で色分けしたものです。建築年が入っている110都市だけで、都市ごとに入っている割合は違います（年が入っていない建物は灰色）。建築年の多くは自治体の都市計画基礎調査などによるもので、実際と違う場合があります。</p>
     <p>指標の「白地図」は色分けを出さず、国土地理院の地理院タイル（白地図）だけを表示します。「地名」は国土地理院のベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
+    <p>「施設」の橋・トンネルは国土地理院のベクトルタイル（地理院地図Vector）の道路・鉄道のうち「橋・高架」「トンネル」の区間で、拡大すると出ます（高架道路も橋に含みます）。ダム・港は同じベクトルタイルの注記（名前の付いた主なもの：ダム634、港318）、空港は国土数値情報「空港データ」（2021年、商用可）です。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -128,6 +135,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

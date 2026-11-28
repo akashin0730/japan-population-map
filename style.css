@@ -58,7 +58,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 #ageLegend .age-bar { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 4px; }
 #ageLegend .age-bar i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 #ageLegend .note { line-height: 1.5; margin-bottom: 6px; }
-#mapopts button[aria-pressed="true"], #buildings button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
+#infra button i { display: inline-block; margin-right: 5px; vertical-align: middle; }
+#infra button i.ln { width: 10px; height: 3px; border-radius: 2px; }
+#infra button i.pt { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #0b1220; }
+#infra button[aria-pressed="true"], #mapopts button[aria-pressed="true"], #buildings button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
 .hint { margin: 0 0 6px 52px; font-size: 11px; color: var(--muted); }
 .hint[hidden] { display: none; }
 #transport button i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
