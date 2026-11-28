@@ -4,9 +4,23 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020 };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [] };
 
-  // ---- URL hash: #year/unit/metric/base/zoom/lat/lng
+  // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
+  const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
+  const HAZARDS = [
+    { id: 'flood', name: '洪水', full: '洪水浸水想定区域（想定最大規模）', tiles: ['01_flood_l2_shinsuishin_data'], legend: ['shinsui_legend3'] },
+    { id: 'naisui', name: '内水', full: '内水（雨水出水）浸水想定区域', tiles: ['02_naisui_data'], legend: ['naisui_legend'], note: '公開している市町村のみ' },
+    { id: 'takashio', name: '高潮', full: '高潮浸水想定区域', tiles: ['03_hightide_l2_shinsuishin_data'], legend: ['shinsui_legend3'], note: '公開している都道府県のみ' },
+    { id: 'tsunami', name: '津波', full: '津波浸水想定', tiles: ['04_tsunami_newlegend_data'], legend: ['shinsui_legend3'], note: '公開している都道府県のみ' },
+    { id: 'dosha', name: '土砂災害', full: '土砂災害警戒区域（土石流・急傾斜地・地すべり）',
+      tiles: ['05_dosekiryukeikaikuiki', '05_kyukeishakeikaikuiki', '05_jisuberikeikaikuiki'], legend: ['keikai_dosekiryu'] },
+    { id: 'kaoku', name: '家屋倒壊', full: '家屋倒壊等氾濫想定区域（左：氾濫流／右：河岸侵食）',
+      tiles: ['01_flood_l2_kaokutoukai_hanran_data', '01_flood_l2_kaokutoukai_kagan_data'], legend: ['kaokutoukai_hanran', 'kaokutoukai_kagan'], minzoom: 4 },
+  ];
+  const HAZ_ATTR = '出典：「ハザードマップポータルサイト」（国土交通省）';
+
+  // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards
   function readHash() {
     const p = location.hash.replace(/^#/, '').split('/');
     if (p.length < 4) return null;
@@ -15,6 +29,7 @@
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
     if (['density', 'change', 'aging'].includes(p[2])) state.metric = p[2];
     if (YEARS.includes(b)) state.base = b;
+    if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -31,7 +46,7 @@
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
     zoom: view ? view.zoom : (window.innerWidth <= 640 ? 3.7 : 4.6),
     minZoom: 3.5,
-    maxZoom: 14,
+    maxZoom: 16,
     maxBounds: [[115, 17], [160, 50]],
     attributionControl: false,
     preserveDrawingBuffer: true,
@@ -57,6 +72,23 @@
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: ATTR }), 'bottom-right');
+
+  function addHazards() {
+    for (const h of HAZARDS) {
+      h.tiles.forEach((t, i) => {
+        const id = `hz-${h.id}-${i}`;
+        map.addSource(id, {
+          type: 'raster', tiles: [HZ + t + '/{z}/{x}/{y}.png'], tileSize: 256,
+          minzoom: h.minzoom || 2, maxzoom: 17, attribution: HAZ_ATTR,
+        });
+        map.addLayer({
+          id, type: 'raster', source: id, minzoom: h.minzoom || 2,
+          layout: { visibility: state.hazards.includes(h.id) ? 'visible' : 'none' },
+          paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 },
+        }, 'muni-hover');
+      });
+    }
+  }
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
   // ---- color scales
@@ -111,21 +143,28 @@
 
   const MESH_LAYERS = ['m10-fill', 'm1k-fill'];
 
+  let ready = false;
   function render() {
-    if (!map.isStyleLoaded()) return;
+    if (!ready) return;
     const isMesh = state.unit === 'mesh';
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
-    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : ['case', ['has', 'p2020'], 0.92, 0.35]);
+    // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
+    const dim = state.hazards.length ? 0.35 : 1;
+    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : ['case', ['has', 'p2020'], 0.92 * dim, 0.35 * dim]);
     for (const id of MESH_LAYERS) {
       map.setLayoutProperty(id, 'visibility', isMesh ? 'visible' : 'none');
       if (isMesh) {
         map.setPaintProperty(id, 'fill-color', colorExpr('mesh'));
-        map.setPaintProperty(id, 'fill-opacity', opacityExpr('mesh', 0.95));
+        map.setPaintProperty(id, 'fill-opacity', opacityExpr('mesh', 0.95 * dim));
       }
+    }
+    for (const h of HAZARDS) {
+      h.tiles.forEach((_, i) => map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none'));
     }
     map.setPaintProperty('muni-line', 'line-opacity', isMesh ? 0.35 : 0.8);
     map.setPaintProperty('muni-line', 'line-color', isMesh ? '#64748b' : '#0b1220');
     drawLegend();
+    drawHazardLegend();
     drawNation();
     writeHash();
   }
@@ -134,6 +173,34 @@
   const $ = (id) => document.getElementById(id);
   const yearIn = $('year'), yearOut = $('yearOut'), kind = $('kind'), baseSel = $('base');
   YEARS.forEach((y) => baseSel.add(new Option(y + '年', y)));
+  const hzBox = $('hazards');
+  for (const h of HAZARDS) {
+    const b = document.createElement('button');
+    b.dataset.v = h.id; b.textContent = h.name; b.title = h.full;
+    hzBox.appendChild(b);
+  }
+  hzBox.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const v = b.dataset.v;
+    state.hazards = state.hazards.includes(v) ? state.hazards.filter((x) => x !== v) : [...state.hazards, v];
+    syncUI(); render();
+  });
+
+  function drawHazardLegend() {
+    const on = HAZARDS.filter((h) => state.hazards.includes(h.id));
+    // 同じ凡例（浸水深）を使うものは1つにまとめる
+    const groups = [];
+    for (const h of on) {
+      const key = h.legend.join();
+      const g = groups.find((x) => x.key === key);
+      if (g) g.items.push(h); else groups.push({ key, legend: h.legend, items: [h] });
+    }
+    $('hzLegend').innerHTML = groups.map((g) => `<div class="hz-item">` +
+      g.items.map((h) => `<div class="title">${h.full}${h.note ? `<span class="note">${h.note}</span>` : ''}</div>`).join('') +
+      `<div class="imgs">${g.legend.map((l) => `<img src="img/hazard/${l}.png" alt="凡例">`).join('')}</div></div>`).join('') +
+      (on.length ? `<p class="hz-src">${HAZ_ATTR}。各市町村のハザードマップとは表示が違う場合があります。</p>` : '');
+  }
 
   function syncUI() {
     yearIn.value = state.year;
@@ -146,6 +213,7 @@
     for (const g of ['unit', 'metric']) {
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g]));
     }
+    for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
   }
 
   function setYear(y) {
@@ -295,12 +363,15 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`;
+    const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
+      (state.hazards.length ? '/' + state.hazards.join(',') : '');
     history.replaceState(null, '', h);
   }
   map.on('moveend', writeHash);
 
   map.on('load', () => {
+    addHazards();
+    ready = true;
     syncUI(); render();
     if (window.innerWidth <= 640) {
       document.querySelectorAll('.maplibregl-ctrl-attrib').forEach((el) => el.classList.remove('maplibregl-compact-show'));
