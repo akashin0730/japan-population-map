@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [] };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 9;
+  const DATA_V = 11;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -180,6 +180,63 @@
     for (const id of ['labels-muni', 'labels-town']) map.moveLayer(id);
   }
 
+  // ---- インフラ: 橋・トンネル（国土地理院ベクトルタイルの道路・鉄道）、ダム・港（同 注記）、空港（国土数値情報 C28、商用可）
+  // 道路 ftCode: 2703/2713/2723 橋・高架、2704/2714/2724 トンネル。鉄道 railState: 1 橋・高架、2/'トンネル' トンネル
+  const INFRA = [
+    { id: 'bridge', name: '橋', color: '#fb923c', line: true },
+    { id: 'tunnel', name: 'トンネル', color: '#a78bfa', line: true },
+    { id: 'dam', name: 'ダム', color: '#38bdf8' },
+    { id: 'port', name: '港', color: '#2dd4bf' },
+    { id: 'airport', name: '空港', color: '#f8fafc' },
+  ];
+  const INFRA_LINE_MIN = 11;
+  const BRIDGE_ROAD = [2703, 2713, 2723], TUNNEL_ROAD = [2704, 2714, 2724];
+  let infraLoaded = false;
+  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label'].filter((id) => map.getLayer(id));
+  function ensureInfra() {
+    if (!state.infra.length && !infraLoaded) return;
+    if (!infraLoaded) {
+      if (!map.getSource('gsibv')) map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
+        minzoom: 4, maxzoom: 16, attribution: '地名・建物・橋・トンネル・ダム・港：国土地理院ベクトルタイル（地理院地図Vector）' });
+      map.addSource('infra', { type: 'geojson', data: `data/infra.geojson?v=${DATA_V}`, attribution: '空港：国土交通省「国土数値情報（空港データ）」を加工して作成' });
+      const w = (a, b) => ['interpolate', ['linear'], ['zoom'], 11, a, 16, b];
+      const before = 'muni-hover';
+      map.addLayer({ id: 'inf-bridge-road', type: 'line', source: 'gsibv', 'source-layer': 'road', minzoom: INFRA_LINE_MIN,
+        filter: ['in', ['get', 'ftCode'], ['literal', BRIDGE_ROAD]], layout: { 'line-cap': 'butt' },
+        paint: { 'line-color': '#fb923c', 'line-width': w(2.5, 8) } }, before);
+      map.addLayer({ id: 'inf-bridge-rail', type: 'line', source: 'gsibv', 'source-layer': 'railway', minzoom: INFRA_LINE_MIN,
+        filter: ['in', ['to-string', ['get', 'railState']], ['literal', ['1', '橋・高架']]],
+        paint: { 'line-color': '#fb923c', 'line-width': w(2, 6) } }, before);
+      map.addLayer({ id: 'inf-tunnel-road', type: 'line', source: 'gsibv', 'source-layer': 'road', minzoom: INFRA_LINE_MIN,
+        filter: ['in', ['get', 'ftCode'], ['literal', TUNNEL_ROAD]],
+        paint: { 'line-color': '#a78bfa', 'line-width': w(2.5, 7), 'line-dasharray': [2, 1] } }, before);
+      map.addLayer({ id: 'inf-tunnel-rail', type: 'line', source: 'gsibv', 'source-layer': 'railway', minzoom: INFRA_LINE_MIN,
+        filter: ['in', ['to-string', ['get', 'railState']], ['literal', ['2', 'トンネル']]],
+        paint: { 'line-color': '#a78bfa', 'line-width': w(2, 6), 'line-dasharray': [2, 1] } }, before);
+      const ptColor = ['match', ['get', 'k'], 'dam', '#38bdf8', 'port', '#2dd4bf', '#f8fafc'];
+      map.addLayer({ id: 'inf-pt', type: 'circle', source: 'infra',
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'k'], 'airport', 4, 2.5], 10, ['match', ['get', 'k'], 'airport', 8, 6]],
+          'circle-color': ptColor, 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1.2 } });
+      map.addLayer({ id: 'inf-pt-label', type: 'symbol', source: 'infra', minzoom: 8,
+        layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
+        paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
+      infraLoaded = true;
+    }
+    const on = (id) => state.infra.includes(id);
+    map.setLayoutProperty('inf-bridge-road', 'visibility', on('bridge') ? 'visible' : 'none');
+    map.setLayoutProperty('inf-bridge-rail', 'visibility', on('bridge') ? 'visible' : 'none');
+    map.setLayoutProperty('inf-tunnel-road', 'visibility', on('tunnel') ? 'visible' : 'none');
+    map.setLayoutProperty('inf-tunnel-rail', 'visibility', on('tunnel') ? 'visible' : 'none');
+    const kinds = ['dam', 'port', 'airport'].filter(on);
+    for (const id of ['inf-pt', 'inf-pt-label']) {
+      map.setLayoutProperty(id, 'visibility', kinds.length ? 'visible' : 'none');
+      map.setFilter(id, ['in', ['get', 'k'], ['literal', kinds]]);
+    }
+    map.setPaintProperty('inf-pt-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
+    map.setPaintProperty('inf-pt-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
+    for (const id of ['inf-pt', 'inf-pt-label']) map.moveLayer(id);
+  }
+
   // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards/transport/buildings
   function readHash() {
     const p = location.hash.replace(/^#/, '').split('/');
@@ -192,6 +249,7 @@
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
+    if (p[10] && p[10] !== '-') state.infra = p[10].split(',').filter((h) => INFRA.some((z) => z.id === h));
     if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); }
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
@@ -396,6 +454,7 @@
     ensureBuildings();
     ensureAge();
     ensureLabels();
+    ensureInfra();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
     // 白地図のタイルはズーム5から。それより引いたときは陸地を薄い灰色で塗る
     map.setPaintProperty('land', 'fill-color', isBlank() ? '#e2e8f0' : '#1e293b');
@@ -446,6 +505,20 @@
     syncUI(); render();
   });
 
+  const infBox = $('infra');
+  for (const it of INFRA) {
+    const b = document.createElement('button');
+    b.dataset.v = it.id;
+    b.innerHTML = `<i class="${it.line ? 'ln' : 'pt'}" style="background:${it.color}"></i>${it.name}`;
+    infBox.appendChild(b);
+  }
+  infBox.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const v = b.dataset.v;
+    state.infra = state.infra.includes(v) ? state.infra.filter((x) => x !== v) : [...state.infra, v];
+    syncUI(); render();
+  });
   $('bldg').addEventListener('click', () => { state.bldg = !state.bldg; syncUI(); render(); });
   // 旧耐震の割合は市区町村の色分けを切り替える（もう一度押すと人口密度に戻る）
   $('oldhouse').addEventListener('click', () => {
@@ -455,7 +528,7 @@
   });
   $('labels').addEventListener('click', () => { state.labels = !state.labels; syncUI(); render(); });
   $('age').addEventListener('click', () => { state.age = !state.age; syncUI(); render(); });
-  map.on('zoomend', () => syncBldgNote());
+  map.on('zoomend', () => { syncBldgNote(); $('infraNote').hidden = !state.infra.some((x) => x === 'bridge' || x === 'tunnel') || map.getZoom() >= INFRA_LINE_MIN; });
   map.on('moveend', () => { if (state.age && ready) ensureAge(); });
   function syncBldgNote() {
     const z = map.getZoom(), on = state.bldg || state.age;
@@ -492,6 +565,9 @@
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
     $('age').setAttribute('aria-pressed', String(state.age));
     $('labels').setAttribute('aria-pressed', String(state.labels));
+    for (const b of $('infra').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
+    const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
+    $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
     $('oldhouse').setAttribute('aria-pressed', String(isOld()));
     syncBldgNote();
     if (isFiscal()) {
@@ -727,6 +803,25 @@
     return true;
   }
 
+  function infraTip(e) {
+    const layers = infraLayers().filter((id) => map.getLayoutProperty(id, 'visibility') !== 'none' && id !== 'inf-pt-label');
+    if (!layers.length) return false;
+    const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers })[0];
+    if (!f) return false;
+    const p = f.properties, id = f.layer.id;
+    let html;
+    if (id === 'inf-pt') {
+      const kind = { dam: 'ダム', port: '港', airport: '空港' }[p.k];
+      html = `<div class="n">${p.n}</div><div class="d">${kind}${p.t ? `（${p.t}）` : ''}</div>` + (p.r ? `<div class="d">滑走路 ${p.r.toLocaleString('ja-JP')}m</div>` : '') +
+        `<div class="d">出典：${p.k === 'airport' ? '国土数値情報（空港）' : '国土地理院ベクトルタイル'}</div>`;
+    } else {
+      const what = id.startsWith('inf-bridge') ? '橋・高架' : 'トンネル';
+      html = `<div class="n">${what}（${id.endsWith('rail') ? '鉄道' : '道路'}）</div><div class="d">出典：国土地理院ベクトルタイル</div>`;
+    }
+    showTip(e, html);
+    return true;
+  }
+
   function ageTip(e) {
     if (!state.age) return false;
     if (map.getZoom() < 13 && map.getLayer('age-cities')) {
@@ -778,6 +873,7 @@
 
   map.on('mousemove', (e) => {
     if (trTip(e)) return;
+    if (infraTip(e)) return;
     if (ageTip(e)) return;
     if (bldgTip(e)) return;
     const isMesh = showMesh();
@@ -813,7 +909,7 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') || '-'];
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
       extra.map((x) => '/' + x).join('');
