@@ -54,4 +54,4 @@ https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html
 ## 財政力指数
 総務省「主要財政指標一覧」の全市町村（平成22〜令和6年度。`2010.xls`〜`2024.xlsx` の名前で1フォルダに置く）と全都道府県の Excel から `scripts/build_fiscal.py` で `data/fiscal.json` を作る（.xls の読み込みに xlrd が必要）。
 https://www.soumu.go.jp/iken/shihyo_ichiran.html （政府標準利用規約、出典を書けば商用可）
-政令市の区は市全体の値。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。
+政令市の区は市全体の値。2030年以降は独自試算の目安（税収∝65歳未満人口、需要は3割固定＋7割が総人口に比例、起点は最新年度の指数と2025年推計人口。`FIXED` で調整）。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。

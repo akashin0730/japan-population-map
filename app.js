@@ -121,7 +121,7 @@
 
   // ---- 財政力指数（総務省「主要財政指標一覧」）: 市区町村単位、年に関係なく最新年度の値
   let fiscal = null, fiscalMatch = null;
-  fetch('data/fiscal.json?v=4').then((r) => r.json()).then((d) => {
+  fetch('data/fiscal.json?v=5').then((r) => r.json()).then((d) => {
     fiscal = d;
     const e = ['match', ['get', 'code']];
     for (const [k, v] of Object.entries(d.muni)) if (v.f != null) e.push(k, v.f);
@@ -130,12 +130,26 @@
     render();
   });
   const isFiscal = () => state.metric === 'fiscal';
+  // 2030年以降を選ぶと、人口推計から計算した独自試算の目安を表示する
+  const fiscalEstIdx = () => (fiscal && state.year >= 2030 ? fiscal.estYears.indexOf(state.year) : -1);
+  const estCache = {};
+  function fiscalExpr() {
+    const i = fiscalEstIdx();
+    if (i < 0) return fiscalMatch || -9999;
+    if (!estCache[i]) {
+      const e = ['match', ['get', 'code']];
+      for (const [k, v] of Object.entries(fiscal.muni)) if (v.e && v.e[i] != null) e.push(k, v.e[i]);
+      e.push(-9999);
+      estCache[i] = e;
+    }
+    return estCache[i];
+  }
   const showMesh = () => state.unit === 'mesh' && !isFiscal();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
 
   function valueExpr(layer) {
-    if (isFiscal()) return fiscalMatch || -9999;
+    if (isFiscal()) return fiscalExpr();
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
     if (state.metric === 'density') return ['case', ['<', p, 0], -9999, ['/', p, ['max', ['coalesce', ['get', areaKey(layer)], 1], 0.01]]];
     if (state.metric === 'change') {
@@ -230,7 +244,10 @@
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
-    $('yearBox').hidden = isFiscal();
+    if (isFiscal()) {
+      kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
+      kind.classList.toggle('future', state.year >= 2030);
+    }
     for (const g of ['unit', 'metric']) {
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g]));
     }
@@ -240,6 +257,7 @@
   function setYear(y) {
     state.year = y;
     if (state.metric === 'aging' && y < 2020) state.year = 2020;
+    if (isFiscal() && y < 2025) state.year = 2025;
     syncUI();
     render();
   }
@@ -261,7 +279,7 @@
     if (timer) { stop(); return; }
     $('play').textContent = '❚❚';
     $('play').setAttribute('aria-label', '停止');
-    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : 1995);
+    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : isFiscal() ? 2025 : 1995);
     timer = setInterval(() => {
       if (state.year >= 2070) { stop(); return; }
       setYear(state.year + 5);
@@ -276,12 +294,13 @@
   function drawLegend() {
     const s = SCALES[state.metric];
     const title = state.metric === 'change' ? `増減率（${state.base}年比）`
-      : isFiscal() ? `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）` : s.title;
+      : isFiscal() ? (fiscalEstIdx() >= 0 ? `財政力指数の目安（${state.year}年・独自試算）` : `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）`) : s.title;
     const bar = s.colors.map((c) => `<span style="background:${c}"></span>`).join('');
     const labs = [s.stops[1], s.stops[Math.floor(s.stops.length / 2)], s.stops[s.stops.length - 1]].map(s.fmt);
     $('legend').innerHTML = `<div class="title">${title}</div><div class="bar">${bar}</div>` +
       `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>` +
-      (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。</div>' : '');
+      (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。' +
+        (fiscalEstIdx() >= 0 ? '<br>目安は将来推計人口から計算した独自試算で、公式の予測ではありません（「データについて」参照）。' : '2030年以降は将来の目安（独自試算）になります。') + '</div>' : '');
   }
 
   // ---- national totals and sparkline
@@ -318,19 +337,25 @@
   }
 
   // 財政力指数の推移（年度ごと、欠けている年は飛ばす）
-  function fiscalSpark(h) {
-    const pts = h.map((v, i) => [i, v]).filter((p) => p[1] != null);
+  // 横軸は西暦。実績（年度）は実線、2030年以降の独自試算は点線
+  function fiscalSpark(h, est) {
+    const pts = h.map((v, i) => [fiscal.years[i], v]).filter((p) => p[1] != null);
     if (pts.length < 2) return '';
+    const ept = (est || []).map((v, i) => [fiscal.estYears[i], v]).filter((p) => p[1] != null);
     const W = 180, H = 40, pad = 4;
-    const vs = pts.map((p) => p[1]), mn = Math.min(...vs), mx = Math.max(...vs);
+    const x0 = fiscal.years[0], x1 = ept.length ? 2070 : fiscal.latest;
+    const vs = pts.concat(ept).map((p) => p[1]), mn = Math.min(...vs), mx = Math.max(...vs);
     const lo = Math.min(mn, mx - 0.1), hi = Math.max(mx, mn + 0.1);
-    const sx = (i) => pad + (i / (h.length - 1)) * (W - pad * 2);
+    const sx = (x) => pad + ((x - x0) / (x1 - x0)) * (W - pad * 2);
     const sy = (v) => H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2);
-    const d = pts.map((p, k) => (k ? 'L' : 'M') + sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join('');
+    const path = (a) => a.map((p, k) => (k ? 'L' : 'M') + sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join('');
     const last = pts[pts.length - 1];
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#e2e8f0" stroke-width="2"/>` +
-      `<circle cx="${sx(last[0])}" cy="${sy(last[1])}" r="3" fill="#f59e0b"/></svg>` +
-      `<div class="d sp-lab"><span>${fyLabel(fiscal.years[0])}</span><span>${fyLabel(fiscal.years[fiscal.years.length - 1])}</span></div>`;
+    let svg = `<path d="${path(pts)}" fill="none" stroke="#e2e8f0" stroke-width="2"/>`;
+    if (ept.length) svg += `<path d="${path([last].concat(ept))}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="4 3"/>`;
+    const cur = fiscalEstIdx() >= 0 ? ept.find((p) => p[0] === state.year) : last;
+    if (cur) svg += `<circle cx="${sx(cur[0])}" cy="${sy(cur[1])}" r="3" fill="#f59e0b"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg>` +
+      `<div class="d sp-lab"><span>${x0}</span><span>${ept.length ? '実績｜目安' : ''}</span><span>${x1}</span></div>`;
   }
 
   function fmtPop(v) {
@@ -371,7 +396,12 @@
       const pf = fiscal.pref[p.pref];
       if (pf != null) lines.push(`${p.pref}の財政力指数 ${pf.toFixed(2)}`);
       lines.push(`人口 ${fmtPop(p.p2020 || 0)}（2020年）`);
-      return { main: `財政力指数 ${f.f.toFixed(2)}`, lines, hist: f.h };
+      const ei = fiscalEstIdx();
+      if (ei >= 0 && f.e && f.e[ei] != null) {
+        lines.unshift(`${fyLabel(fiscal.latest)}の実績 ${f.f.toFixed(2)}`);
+        return { main: `目安 ${f.e[ei].toFixed(2)}`, lines, hist: f.h, est: f.e };
+      }
+      return { main: `財政力指数 ${f.f.toFixed(2)}`, lines, hist: f.h, est: f.e };
     }
     const y = state.year;
     const pop = p['p' + y] || 0;
@@ -411,10 +441,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isFiscal() ? (fiscal ? fyLabel(fiscal.latest) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isFiscal() ? (d.hist ? fiscalSpark(d.hist) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
