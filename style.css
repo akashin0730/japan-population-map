@@ -54,9 +54,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 #buildings button i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; background: #e2e8f0; border: 1px solid #7dd3fc; }
 #buildings button i.area { background: linear-gradient(90deg, #3b82f6 0 50%, #ea580c 50%); border: 0; }
 #buildings button i.age { background: linear-gradient(90deg, #b91c1c 0 33%, #fde047 33% 66%, #2563eb 66%); border: 0; }
-#ageLegend { font-size: 11px; color: var(--muted); }
-#ageLegend .age-bar { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 4px; }
-#ageLegend .age-bar i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#ageLegend, #lpLegend { font-size: 11px; color: var(--muted); }
+#ageLegend .age-bar, #lpLegend .age-bar { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 4px; }
+#ageLegend .age-bar i, #lpLegend .age-bar i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 #ageLegend .note { line-height: 1.5; margin-bottom: 6px; }
 #infra button i { display: inline-block; margin-right: 5px; vertical-align: middle; }
 #infra button i.ln { width: 10px; height: 3px; border-radius: 2px; }
@@ -122,3 +122,10 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #dcLegend .dc-key i.op { background: #ec4899; }
 #dcLegend .dc-key i.uc { background: #f9a8d4; }
 #dcLegend .dc-key i.pl { background: transparent; border: 2px solid #ec4899; }
+#land button i.pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; background: linear-gradient(90deg, #6a1d84, #f1605d, #fcfdbf); border: 1px solid #0b1220; }
+#land button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
+#lpOpts { margin: 4px 0 10px; }
+#lpOpts .seg { margin-bottom: 6px; }
+#lpOpts .seg.small button { font-size: 12px; padding: 4px 8px; }
+#lpColor button[aria-pressed="true"] { background: #334155; color: #fff; }
+#tip svg.spark { display: block; margin: 4px 0 0; }
