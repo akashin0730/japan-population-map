@@ -23,7 +23,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - 500mメッシュ（`mesh500.pmtiles`, 182MB）は GitHub の1ファイル100MB上限を超えるので、現在は載せていない（`scripts/build_tiles.sh` で再生成できる）
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
-- `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」令和6年度、`scripts/build_fiscal.py` で作成）
+- `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 
 ## 属性
