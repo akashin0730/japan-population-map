@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [] };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p' };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 12;
+  const DATA_V = 14;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -198,6 +198,65 @@
     for (const id of ['terrain-shade', 'terrain-water', 'terrain-river']) map.setLayoutProperty(id, 'visibility', isBlank() ? 'visible' : 'none');
   }
 
+  // ---- 地価: 地価公示（1月1日）と都道府県地価調査（7月1日）の地点。国土数値情報 L01・L02（CC BY 4.0）。scripts/build_landprice.py
+  const LP_PRICE = [{ v: 10000, c: '#3b0f70', l: '1万円未満' }, { v: 30000, c: '#6a1d84', l: '〜3万' }, { v: 100000, c: '#9c2e7f', l: '〜10万' },
+    { v: 300000, c: '#cd4071', l: '〜30万' }, { v: 1000000, c: '#f1605d', l: '〜100万' }, { v: 3000000, c: '#fd9668', l: '〜300万' }, { v: Infinity, c: '#fcfdbf', l: '300万円以上' }];
+  const LP_CHG = ['#1d4ed8', '#60a5fa', '#bfdbfe', '#e5e7eb', '#fecaca', '#f87171', '#b91c1c'];
+  const LP_STEPS = { r: [-10, -3, -0.5, 0.5, 3, 10], r10: [-30, -10, -2, 2, 10, 30] };
+  const LP_USE = { 0: '住宅地', 3: '宅地見込地', 5: '商業地', 9: '工業地', 13: '林地', 20: '林地' };
+  let lpLoaded = false;
+  function lpColor() {
+    if (state.lpc === 'p') return ['step', ['get', 'p'], LP_PRICE[0].c, ...LP_PRICE.slice(0, -1).flatMap((s, i) => [s.v, LP_PRICE[i + 1].c])];
+    const st = LP_STEPS[state.lpc];
+    return ['case', ['!', ['has', state.lpc]], '#64748b', ['step', ['get', state.lpc], LP_CHG[0], ...st.flatMap((v, i) => [v, LP_CHG[i + 1]])]];
+  }
+  function ensureLand() {
+    if (!state.lp && !lpLoaded) { $('lpOpts').hidden = true; return; }
+    if (!lpLoaded) {
+      map.addSource('lp', { type: 'vector', url: tiles('landprice'),
+        attribution: '地価：国土交通省「国土数値情報（地価公示・都道府県地価調査）」を加工して作成' });
+      map.addLayer({ id: 'lp-pt', type: 'circle', source: 'lp', 'source-layer': 'lp',
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.6, 9, 3, 13, 6, 16, 9],
+          'circle-stroke-color': '#0b1220', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 10, 0.8] } });
+      lpLoaded = true;
+    }
+    map.setLayoutProperty('lp-pt', 'visibility', state.lp ? 'visible' : 'none');
+    map.setPaintProperty('lp-pt', 'circle-color', lpColor());
+    map.moveLayer('lp-pt');
+    for (const id of ['inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) if (map.getLayer(id)) map.moveLayer(id);
+    $('lpOpts').hidden = !state.lp;
+    for (const b of $('lpColor').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.lpc));
+    const items = state.lpc === 'p' ? LP_PRICE.map((x) => [x.c, x.l]) : LP_CHG.map((c, i) => {
+      const st = LP_STEPS[state.lpc];
+      return [c, i === 0 ? `${st[0]}%未満` : i === st.length ? `+${st[st.length - 1]}%以上` : `${st[i - 1] > 0 ? '+' : ''}${st[i - 1]}〜${st[i] > 0 ? '+' : ''}${st[i]}%`];
+    });
+    $('lpLegend').innerHTML = '<div class="age-bar">' + items.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('') +
+      (state.lpc === 'r10' ? '<span><i style="background:#64748b"></i>10年前の価格なし</span>' : '') + '</div>';
+  }
+  function lpTip(e) {
+    if (!state.lp || !map.getLayer('lp-pt')) return false;
+    const f = map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ['lp-pt'] })[0];
+    if (!f) return false;
+    const p = f.properties;
+    const yen = (v) => v >= 10000 ? `${(v / 10000).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}万円` : `${v.toLocaleString('ja-JP')}円`;
+    const pct = (v) => v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`;
+    const h = String(p.h || '').split(',').map(Number);
+    const pts = h.map((v, i) => [2006 + i, v]).filter((x) => x[1] > 0);
+    let spark = '';
+    if (pts.length > 1) {
+      const lo = Math.min(...pts.map((x) => x[1])), hi = Math.max(...pts.map((x) => x[1]));
+      const X = (y) => 4 + (y - 2006) / 20 * 192, Y = (v) => 44 - (hi === lo ? 20 : (v - lo) / (hi - lo) * 40);
+      spark = `<svg viewBox="0 0 200 50" preserveAspectRatio="none" class="spark"><polyline fill="none" stroke="#f1605d" stroke-width="1.6" points="${pts.map(([y, v]) => `${X(y).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/></svg>` +
+        `<div class="d">${pts[0][0]}年 ${yen(pts[0][1])} → ${pts[pts.length - 1][0]}年 ${yen(pts[pts.length - 1][1])}</div>`;
+    }
+    showTip(e, `<div class="n">${p.k === 1 ? '地価公示' : '地価調査'}「${p.n}」${LP_USE[p.u] || ''}</div>` +
+      `<div class="v">${yen(p.p)}/㎡</div><div class="d">1坪 ${yen(Math.round(p.p * 3.30579))}・${p.k === 1 ? '2026年1月1日' : '2026年7月1日'}時点</div>` +
+      `<div class="d">前年から ${pct(p.r)}・5年前から ${pct(p.r5)}・10年前から ${pct(p.r10)}</div>` + spark +
+      `<div class="d">${p.a}</div>` + (p.s ? `<div class="d">${p.s}${p.z ? `・${p.z}` : ''}</div>` : '') +
+      `<div class="d">出典：国土数値情報（${p.k === 1 ? '地価公示' : '都道府県地価調査'}）</div>`);
+    return true;
+  }
+
   // ---- インフラ: 橋・トンネル（国土地理院ベクトルタイルの道路・鉄道）、ダム・港（同 注記）、空港（国土数値情報 C28、商用可）
   // 道路 ftCode: 2703/2713/2723 橋・高架、2704/2714/2724 トンネル。鉄道 railState: 1 橋・高架、2/'トンネル' トンネル
   const INFRA = [
@@ -240,14 +299,15 @@
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       // データセンター: 手作業でまとめた一覧（scripts/datacenters.py）。稼働中は塗りつぶし、建設中は薄く、計画は輪だけ
-      map.addSource('dc', { type: 'geojson', data: `data/datacenters.geojson?v=${DATA_V}` });
-      const mwR = (k) => ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 20], 0, 3.5 * k, 50, 6 * k, 500, 13 * k];
+      map.addSource('dc', { type: 'geojson', data: `data/datacenters.geojson?v=${DATA_V}`,
+        attribution: 'データセンター：<a href="https://japandatacenter.org" target="_blank" rel="noopener">Japan Data Center Watch</a>・<a href="https://www.jdcc.or.jp/dclist/" target="_blank" rel="noopener">日本データセンター協会</a>・各社の発表や報道' });
+      const mwR = (k) => ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 3], 0, 3 * k, 50, 6 * k, 500, 13 * k];
       map.addLayer({ id: 'dc-pt', type: 'circle', source: 'dc',
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, mwR(0.7), 10, mwR(1.3)],
           'circle-color': ['match', ['get', 's'], 'op', '#ec4899', 'uc', '#f9a8d4', 'rgba(236,72,153,0.08)'],
           'circle-stroke-color': ['match', ['get', 's'], 'pl', '#ec4899', '#0b1220'],
           'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 1.2] } });
-      map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 9,
+      map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 11,
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f9a8d4', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       infraLoaded = true;
@@ -284,7 +344,7 @@
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
     if (p[10] && p[10] !== '-') state.infra = p[10].split(',').filter((h) => INFRA.some((z) => z.id === h));
-    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); }
+    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); state.lp = p[9].includes('p'); state.lpc = p[9].includes('Q') ? 'r10' : p[9].includes('q') ? 'r' : 'p'; }
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -489,6 +549,7 @@
     ensureAge();
     ensureLabels();
     ensureInfra();
+    ensureLand();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
     ensureTerrain();
     // 白地図のタイルはズーム5から。それより引いたときは陸地を薄い灰色で塗る
@@ -563,6 +624,12 @@
   });
   $('labels').addEventListener('click', () => { state.labels = !state.labels; syncUI(); render(); });
   $('age').addEventListener('click', () => { state.age = !state.age; syncUI(); render(); });
+  $('lp').addEventListener('click', () => { state.lp = !state.lp; syncUI(); render(); });
+  $('lpColor').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    state.lpc = b.dataset.v; render(); writeHash();
+  });
   map.on('zoomend', () => { syncBldgNote(); $('infraNote').hidden = !state.infra.some((x) => x === 'bridge' || x === 'tunnel') || map.getZoom() >= INFRA_LINE_MIN; });
   map.on('moveend', () => { if (state.age && ready) ensureAge(); });
   function syncBldgNote() {
@@ -599,6 +666,7 @@
     $('yearBox').hidden = isOld() || isBlank();
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
     $('age').setAttribute('aria-pressed', String(state.age));
+    $('lp').setAttribute('aria-pressed', String(state.lp));
     $('labels').setAttribute('aria-pressed', String(state.labels));
     for (const b of $('infra').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
     const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
@@ -848,8 +916,9 @@
     if (id === 'dc-pt') {
       const st = { op: '稼働中', uc: '建設中', pl: '計画・構想' }[p.s];
       html = `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div>` +
-        `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
-        `<div class="d">出典：${new URL(p.src).hostname}（クリックで開く）</div><div class="d">位置は市区町村くらいの目安です</div>`;
+        `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW${p.mt ? `（${p.mt}）` : ''}` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
+        `<div class="d">出典：${{ jdcw: 'Japan Data Center Watch', jdcc: '日本データセンター協会の一覧' }[p.ref] || new URL(p.src).hostname}（クリックで開く）</div>` +
+        `<div class="d">${p.pp === 'block' ? '位置は街区くらいの目安です' : '位置は市区町村くらいの目安です'}</div>`;
     } else if (id === 'inf-pt') {
       const kind = { dam: 'ダム', port: '港', airport: '空港' }[p.k];
       html = `<div class="n">${p.n}</div><div class="d">${kind}${p.t ? `（${p.t}）` : ''}</div>` + (p.r ? `<div class="d">滑走路 ${p.r.toLocaleString('ja-JP')}m</div>` : '') +
@@ -920,6 +989,7 @@
   map.on('mousemove', (e) => {
     if (trTip(e)) return;
     if (infraTip(e)) return;
+    if (lpTip(e)) return;
     if (ageTip(e)) return;
     if (bldgTip(e)) return;
     const isMesh = showMesh();
@@ -955,7 +1025,7 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') || '-', state.infra.join(',') || '-'];
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
       extra.map((x) => '/' + x).join('');

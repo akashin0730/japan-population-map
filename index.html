@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -91,7 +91,7 @@
   <p id="infraNote" class="hint" hidden>橋・トンネルは、もう少し拡大すると表示されます。</p>
   <div id="dcLegend" class="hint" hidden>
     <span class="dc-key"><i class="op"></i>稼働中</span><span class="dc-key"><i class="uc"></i>建設中</span><span class="dc-key"><i class="pl"></i>計画・構想</span>
-    <div>報道や事業者・自治体の発表から手作業で集めた主なもの（2026年11月時点・すべてではありません）。円の大きさは電力の規模、位置は市区町村くらいの目安です。点をクリックすると出典が開きます。</div>
+    <div>約300件（2026年11月時点）。出典付きの施設台帳 Japan Data Center Watch、日本データセンター協会の会員の一覧、各社の発表や報道をまとめたものです（すべてではありません）。円の大きさは電力の規模（わかるものだけ）、位置は市区町村くらいの目安です。点をクリックすると出典が開きます。</div>
   </div>
 
   <div class="hz">
@@ -104,6 +104,20 @@
   </div>
   <p id="bldgNote" class="hint" hidden></p>
   <div id="ageLegend"></div>
+
+  <div class="hz">
+    <span class="label">土地</span>
+    <div class="chips" id="land">
+      <button id="lp" aria-pressed="false" title="地価公示と都道府県地価調査の地点（国土交通省）"><i class="pt"></i>地価（公示・調査）</button>
+    </div>
+  </div>
+  <div id="lpOpts" hidden>
+    <div class="seg small" id="lpColor" role="group" aria-label="地価の色分け">
+      <button data-v="p">価格</button><button data-v="r">1年の変動</button><button data-v="r10">10年の変動</button>
+    </div>
+    <div id="lpLegend"></div>
+    <p class="hint">円/㎡。地価公示は2026年1月1日、都道府県地価調査は2026年7月1日の価格です。点にマウスを乗せると、価格の推移が出ます。</p>
+  </div>
 
   <div id="nation">
     <div class="nation-head"><span>全国の人口</span><strong id="nationVal"></strong></div>
@@ -124,7 +138,8 @@
     <p>「建物ごとの築年」は国土交通省の3D都市モデル「PLATEAU」の建物の建築年（bldg:yearOfConstruction）で色分けしたものです。建築年が入っている110都市だけで、都市ごとに入っている割合は違います（年が入っていない建物は灰色）。建築年の多くは自治体の都市計画基礎調査などによるもので、実際と違う場合があります。</p>
     <p>指標の「白地図」は色分けを出さず、国土地理院の地理院タイル（白地図）に、山の陰影（地理院タイル「陰影起伏図」）と川・湖（地理院地図Vector）を重ねて表示します。「地名」は国土地理院のベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
     <p>「施設」の橋・トンネルは国土地理院のベクトルタイル（地理院地図Vector）の道路・鉄道のうち「橋・高架」「トンネル」の区間で、拡大すると出ます（高架道路も橋に含みます）。ダム・港は同じベクトルタイルの注記（名前の付いた主なもの：ダム634、港318）、空港は国土数値情報「空港データ」（2021年、商用可）です。</p>
-    <p>「データセンター」は、事業者・自治体の発表や報道（2026年11月時点）をもとに、稼働中・建設中・計画中の主なもの（39件）を手作業でまとめた一覧です（scripts/datacenters.py）。すべてを網羅したものではなく、位置は市区町村や工業団地くらいの目安です。状況や電力の規模は出典の時点の情報で、報道だけの構想も含みます。点をクリックすると出典のページが開きます。</p>
+    <p>「データセンター」は次の3つをまとめたもの（約300件、2026年11月時点）です。(1) <a href="https://japandatacenter.org" target="_blank" rel="noopener">Japan Data Center Watch</a> の公開施設台帳（出典付き。状況・電力容量・位置の精度があります）、(2) <a href="https://www.jdcc.or.jp/dclist/" target="_blank" rel="noopener">日本データセンター協会</a>のデータセンター一覧（会員の既存の拠点。市区町村までで、都道府県までしかわからない約40拠点は載せていません）、(3) この2つにない建設中・計画の案件を事業者・自治体の発表や報道から手作業で補ったもの（scripts/datacenters.py）。すべてを網羅したものではなく、位置は市区町村（一部は街区）くらいの目安です。状況や電力の規模は出典の時点の情報で、報道だけの構想も含みます。電力の数字は、IT負荷・受電容量・将来の最大など意味が出典ごとに違うので、そのまま比べられません。点をクリックすると出典のページが開きます。</p>
+    <p>「地価」は国土交通省「国土数値情報」の地価公示（L01、2026年1月1日時点、約2.6万地点）と都道府県地価調査（L02、2026年7月1日時点、約2.1万地点）です（CC BY 4.0）。どちらも土地の鑑定評価による 1㎡あたりの価格で、実際に取引された価格ではありません。変動率は同じ地点の前年・5年前・10年前の価格と比べたものです（その年に調べていない地点は出ません）。引いた地図では点を間引いています。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -140,6 +155,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
