@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -45,6 +45,7 @@
       <button data-v="change">増減率</button>
       <button data-v="aging">高齢化率</button>
       <button data-v="fiscal">財政力</button>
+      <button data-v="oldhouse" title="1980年以前に建てられた住宅の割合">築年</button>
     </div>
   </div>
 
@@ -76,6 +77,14 @@
     <div class="chips tr" id="transport" aria-label="鉄道・高速道路を重ねる"></div>
   </div>
 
+  <div class="hz">
+    <span class="label">建物</span>
+    <div class="chips" id="buildings">
+      <button id="bldg" aria-pressed="false" title="国土地理院の建物の外形（拡大すると表示）"><i></i>建物の形</button>
+    </div>
+  </div>
+  <p id="bldgNote" class="hint" hidden>建物の形は、もっと拡大すると表示されます。</p>
+
   <div id="nation">
     <div class="nation-head"><span>全国の人口</span><strong id="nationVal"></strong></div>
     <svg id="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -90,6 +99,8 @@
     <p>鉄道・駅・高速道路は国土数値情報（鉄道データ・高速道路時系列データ、2024年）です。高速道路は現在供用中の区間のみです。駅は拡大すると表示されます。線や駅にマウスを乗せると名前が出ます。</p>
     <p>「計画・工事中」は、主な高速道路・鉄道の計画（19件）を各事業者・国の発表や報道（2026年11月時点）をもとに手作業でまとめたものです。線は駅やインターチェンジを結んだ概略ルートで、実際の位置とは異なります。黄色が道路、ピンクが鉄道、細い線はまだ着工していない計画です。</p>
     <p>2030年以降の財政力指数は、公式の予測ではなく独自の目安です。令和6年度の実績から、将来推計人口を使って次の仮定で伸ばしています：税収は65歳未満の人口に比例、行政に必要な費用は3割が固定で残り7割が総人口に比例。地価や企業の立地、制度の変更などは考えていません。政令市の区は区の人口で計算しています。</p>
+    <p>「築年」は総務省「令和5年住宅・土地統計調査」（2023年10月時点）の、建築時期別の住宅数から、1980年以前に建てられた住宅の割合を出したものです。1981年6月より前の旧耐震基準で建てられた住宅の目安です（調査の区切りが年単位のため、1981年築は含みません）。建築時期がわからない住宅は除いています。調査の対象は市・区と人口1万5千人以上の町村で、それ以外は灰色です。政令指定都市は区ごとの値です。</p>
+    <p>「建物の形」は国土地理院のベクトルタイル（地理院地図Vector）の建物で、拡大すると表示されます。色は種類（白：普通建物、水色：堅ろう建物、紫：高層建物）で、建物ごとの築年は入っていません。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -105,6 +116,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

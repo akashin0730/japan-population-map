@@ -22,7 +22,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
 .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .label { width: 44px; flex: none; font-size: 12px; color: var(--muted); }
 .seg { display: flex; flex: 1; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { flex: 1; background: transparent; color: var(--text); border: 0; padding: 6px 2px; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.seg button { flex: 1; background: transparent; color: var(--text); border: 0; padding: 6px 1px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: #334155; font-weight: 700; }
 select { flex: 1; background: #1e293b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px; font: inherit; font-size: 13px; }
@@ -51,6 +51,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 .chips button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .chips button[aria-pressed="true"] { background: #0e7490; border-color: #22d3ee; font-weight: 700; }
 #transport button[data-v="planned"] i { background: repeating-linear-gradient(90deg, #f472b6 0 4px, transparent 4px 6px) !important; }
+#buildings button i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; background: #e2e8f0; border: 1px solid #7dd3fc; }
+#buildings button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
+.hint { margin: 0 0 6px 52px; font-size: 11px; color: var(--muted); }
+.hint[hidden] { display: none; }
 #transport button i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 #transport button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
 #hzLegend { font-size: 11px; color: var(--muted); }
