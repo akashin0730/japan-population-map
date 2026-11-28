@@ -1,3 +1,42 @@
-# japan-population-map
+# 日本の人口マップ（試作）
 
-日本地図に人口などを重ねて見るWebマップ。
+公開URL: https://akashin0730.github.io/japan-population-map/
+
+国勢調査（1995〜2020）と国土数値情報の将来推計人口メッシュ（2025〜2070）を、市区町村／メッシュ（約10km・1km・500m）で表示する MapLibre + PMTiles の静的サイト。
+
+## 動かし方
+PMTiles は HTTP Range リクエストが必要なので、Range 対応のサーバーで配信する。
+
+```
+npx http-server -p 8080 -c-1 .
+# → http://localhost:8080/
+```
+
+URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/緯度/経度`（例 `#2050/mesh/change/2020/9.5/35.68/139.75`）。
+`?og` を付けると SNS 用プレビュー画像の構図になる（og.png はこれを 1200×630 で撮影したもの）。
+
+## ファイル
+- `index.html` / `style.css` / `app.js`：画面
+- `vendor/`：maplibre-gl 4.7.1, pmtiles 3.2.1
+- `tiles/muni.pmtiles`（23MB）：市区町村（2020年境界）
+- `tiles/mesh10.pmtiles`（3MB, z3–8）／`mesh1k.pmtiles`（72MB, z7–11）
+- 500mメッシュ（`mesh500.pmtiles`, 182MB）は GitHub の1ファイル100MB上限を超えるので、現在は載せていない（`scripts/build_tiles.sh` で再生成できる）
+- `data/muni.json`：市区町村の値（全国合計の計算に使用）
+- `scripts/`：生データからタイルを作るスクリプト（下記）
+
+## 属性
+- `p1995`〜`p2070`：人口（5年毎。2020まで国勢調査、2025以降は推計）
+- `r2020`〜`r2070`：高齢化率（%）
+- 市区町村：`code`, `name`, `pref`, `area`（km²）／メッシュ：`a`（km²）
+
+## 作り方（再生成）
+1. `build_mesh.py RAW WORK OUT`：e-Stat メッシュCSVと国土数値情報SHPから `mesh_1km/500m.geojsonl` と市区町村集計
+2. `fix_07999.py`：福島県浜通り13市町村の合算コード 07999 を市町村に分割
+3. `build_muni.py`：N03(2020) と結合。2020年は国勢調査の公表値に合わせ、他の年はメッシュの増減率を適用
+4. `build_mesh10.py` / `add_area.py`：10kmメッシュ集計と面積付与
+5. tippecanoe で PMTiles 化（コマンドは `scripts/build_tiles.sh`）
+
+## 既知の制約
+- 双葉町は2020年人口0のため値なし。北方領土も値なし。
+- 1995〜2015年の一部（人口がその後0になったメッシュの一部、1995年で全国の約0.2%）は市区町村集計から漏れる。
+- 500mメッシュを載せるには Cloudflare R2 など別の置き場所が必要。
