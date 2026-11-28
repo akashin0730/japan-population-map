@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -45,6 +45,7 @@
       <button data-v="change">増減率</button>
       <button data-v="aging">高齢化率</button>
       <button data-v="fiscal">財政力</button>
+      <button data-v="blank" title="色分けなしの白地図">白地図</button>
     </div>
   </div>
 
@@ -79,7 +80,6 @@
   <div class="hz">
     <span class="label">地図</span>
     <div class="chips" id="mapopts">
-      <button id="blank" aria-pressed="false" title="国土地理院の白地図を背景にする">白地図</button>
       <button id="labels" aria-pressed="false" title="市区町村名・町名を表示（拡大するほど細かく）">地名</button>
     </div>
   </div>
@@ -112,7 +112,7 @@
     <p>「旧耐震の割合」は総務省「令和5年住宅・土地統計調査」（2023年10月時点）の、建築時期別の住宅数から、1980年以前に建てられた住宅の割合を出したものです。1981年6月より前の旧耐震基準で建てられた住宅の目安です（調査の区切りが年単位のため、1981年築は含みません）。建築時期がわからない住宅は除いています。調査の対象は市・区と人口1万5千人以上の町村で、それ以外は灰色です。政令指定都市は区ごとの値です。</p>
     <p>「建物の形」は国土地理院のベクトルタイル（地理院地図Vector）の建物で、拡大すると表示されます。色は種類（白：普通建物、水色：堅ろう建物、紫：高層建物）で、建物ごとの築年は入っていません。</p>
     <p>「建物ごとの築年」は国土交通省の3D都市モデル「PLATEAU」の建物の建築年（bldg:yearOfConstruction）で色分けしたものです。建築年が入っている110都市だけで、都市ごとに入っている割合は違います（年が入っていない建物は灰色）。建築年の多くは自治体の都市計画基礎調査などによるもので、実際と違う場合があります。</p>
-    <p>「白地図」「地名」は国土地理院の地理院タイル（白地図）とベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
+    <p>指標の「白地図」は色分けを出さず、国土地理院の地理院タイル（白地図）だけを表示します。「地名」は国土地理院のベクトルタイル（地理院地図Vector）の注記です。地名は拡大すると町名・丁目まで出ます。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -128,6 +128,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
