@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本の人口マップ 1995→2070</title>
+<meta name="description" content="国勢調査（1995〜2020年）と将来推計（2025〜2070年）を、市区町村と1kmメッシュで地図に重ねて見られるマップ。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://akashin0730.github.io/japan-population-map/">
+<meta property="og:title" content="日本の人口マップ 1995→2070">
+<meta property="og:description" content="あなたの街は2050年に何人？国勢調査と将来推計を市区町村・メッシュ単位で地図化。">
+<meta property="og:image" content="https://akashin0730.github.io/japan-population-map/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="日本の人口マップ 1995→2070">
+<meta name="twitter:description" content="あなたの街は2050年に何人？国勢調査と将来推計を市区町村・メッシュ単位で地図化。">
+<meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
+<div id="map"></div>
+
+<section id="panel" aria-label="操作パネル">
+  <header>
+    <h1>日本の人口マップ</h1>
+    <p class="sub">1995年の実績から2070年の推計まで</p>
+  </header>
+
+  <div class="row">
+    <span class="label">単位</span>
+    <div class="seg" id="unit">
+      <button data-v="muni" aria-pressed="true">市区町村</button>
+      <button data-v="mesh">メッシュ</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="label">指標</span>
+    <div class="seg" id="metric">
+      <button data-v="density" aria-pressed="true">人口密度</button>
+      <button data-v="change">増減率</button>
+      <button data-v="aging">高齢化率</button>
+    </div>
+  </div>
+
+  <div class="row base-row" id="baseRow">
+    <span class="label">基準年</span>
+    <select id="base"></select>
+  </div>
+
+  <div class="year">
+    <div class="year-head">
+      <button id="play" aria-label="再生">▶</button>
+      <output id="yearOut">2020</output>
+      <span id="kind" class="tag">実績</span>
+    </div>
+    <input id="year" type="range" min="1995" max="2070" step="5" value="2020" aria-label="年">
+    <div class="ticks"><span>1995</span><span>2020</span><span>2045</span><span>2070</span></div>
+  </div>
+
+  <div id="legend"></div>
+
+  <div id="nation">
+    <div class="nation-head"><span>全国の人口</span><strong id="nationVal"></strong></div>
+    <svg id="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+
+  <details class="about">
+    <summary>データについて</summary>
+    <p>1995〜2020年は国勢調査（総務省）、2025〜2070年は国土数値情報「将来推計人口メッシュ（R6国政局推計）」（国土交通省、社人研「日本の地域別将来推計人口（令和5年推計）」準拠）です。</p>
+    <p>市区町村は2020年の区域です。2020年は国勢調査の公表値、それ以外の年は500mメッシュを2020年の市区町村に割り当てて求めた増減率を当てはめた値なので、合併前の年とも同じ区域で比べられます。</p>
+    <p>高齢化率は2020年以降のみです。</p>
+  </details>
+</section>
+
+<div id="tip" role="tooltip" hidden></div>
+<div id="ogcard" aria-hidden="true">
+  <div class="og-k">日本の人口マップ</div>
+  <div class="og-t">2050年、<br>あなたの街は<br>何人？</div>
+  <div class="og-s">1995〜2070年／市区町村・1kmメッシュ</div>
+  <div class="og-legend"><span style="background:#7f1d1d"></span><span style="background:#dc2626"></span><span style="background:#fb923c"></span><span style="background:#e5e7eb"></span><span style="background:#60a5fa"></span><span style="background:#1e3a8a"></span></div>
+  <div class="og-lab"><span>減少</span><span>2020→2050年の増減</span><span>増加</span></div>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

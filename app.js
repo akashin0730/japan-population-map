@@ -1,0 +1,310 @@
+/* 日本の人口マップ */
+(() => {
+  const YEARS = [];
+  for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
+  const FUTURE_FROM = 2025;
+
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020 };
+
+  // ---- URL hash: #year/unit/metric/base/zoom/lat/lng
+  function readHash() {
+    const p = location.hash.replace(/^#/, '').split('/');
+    if (p.length < 4) return null;
+    const y = +p[0], b = +p[3];
+    if (YEARS.includes(y)) state.year = y;
+    if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
+    if (['density', 'change', 'aging'].includes(p[2])) state.metric = p[2];
+    if (YEARS.includes(b)) state.base = b;
+    if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
+    return null;
+  }
+  const view = readHash();
+
+  // ---- map
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+  const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
+
+  const ATTR = '出典：総務省「国勢調査」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ）」を加工して作成';
+  const map = new maplibregl.Map({
+    container: 'map',
+    center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
+    zoom: view ? view.zoom : (window.innerWidth <= 640 ? 3.7 : 4.6),
+    minZoom: 3.5,
+    maxZoom: 14,
+    maxBounds: [[115, 17], [160, 50]],
+    attributionControl: false,
+    preserveDrawingBuffer: true,
+    style: {
+      version: 8,
+      sources: {
+        muni: { type: 'vector', url: tiles('muni'), attribution: ATTR },
+        m10: { type: 'vector', url: tiles('mesh10') },
+        m1k: { type: 'vector', url: tiles('mesh1k') },
+      },
+      layers: [
+        { id: 'bg', type: 'background', paint: { 'background-color': '#0b1220' } },
+        { id: 'land', type: 'fill', source: 'muni', 'source-layer': 'muni', paint: { 'fill-color': '#1e293b' } },
+        { id: 'muni-fill', type: 'fill', source: 'muni', 'source-layer': 'muni', paint: { 'fill-color': '#000', 'fill-opacity': 0.92 } },
+        { id: 'm10-fill', type: 'fill', source: 'm10', 'source-layer': 'm10', maxzoom: 7.5, paint: { 'fill-color': '#000' } },
+        { id: 'm1k-fill', type: 'fill', source: 'm1k', 'source-layer': 'm1k', minzoom: 7.5, paint: { 'fill-color': '#000' } },
+        { id: 'muni-line', type: 'line', source: 'muni', 'source-layer': 'muni',
+          paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.2, 9, 0.8, 12, 1.4], 'line-opacity': 0.8 } },
+        { id: 'muni-hover', type: 'line', source: 'muni', 'source-layer': 'muni',
+          paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 1, 0] } },
+      ],
+    },
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: ATTR }), 'bottom-right');
+  map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+  // ---- color scales
+  const SCALES = {
+    density: {
+      title: '人口密度（人/km²）',
+      stops: [0, 10, 50, 100, 300, 1000, 3000, 10000],
+      colors: ['#2d1b4e', '#4a2a7b', '#76398f', '#a8478c', '#d65f72', '#f3874f', '#fbbd4a', '#fcf3a3'],
+      fmt: (v) => v >= 10000 ? (v / 10000) + '万' : v >= 1000 ? (v / 1000) + '千' : String(v),
+    },
+    change: {
+      title: '',
+      stops: [-60, -40, -30, -20, -10, -5, 0, 5, 10, 20, 40],
+      colors: ['#7f1d1d', '#b91c1c', '#dc2626', '#f97316', '#fb923c', '#fdba74', '#e5e7eb', '#93c5fd', '#60a5fa', '#2563eb', '#1e3a8a'],
+      fmt: (v) => (v > 0 ? '+' : '') + v + '%',
+    },
+    aging: {
+      title: '高齢化率（65歳以上の割合）',
+      stops: [0, 20, 25, 30, 35, 40, 45, 50],
+      colors: ['#134e4a', '#0f766e', '#14b8a6', '#a3e635', '#facc15', '#f97316', '#dc2626', '#7f1d1d'],
+      fmt: (v) => v + '%',
+    },
+  };
+
+  const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
+
+  function valueExpr(layer) {
+    const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
+    if (state.metric === 'density') return ['case', ['<', p, 0], -9999, ['/', p, ['max', ['coalesce', ['get', areaKey(layer)], 1], 0.01]]];
+    if (state.metric === 'change') {
+      const b = ['coalesce', ['get', 'p' + state.base], 0];
+      return ['case', ['>', b, 0], ['*', 100, ['-', ['/', p, b], 1]], -9999];
+    }
+    return ['coalesce', ['get', 'r' + Math.max(y, 2020)], -9999];
+  }
+
+  function colorExpr(layer) {
+    const s = SCALES[state.metric];
+    const e = ['step', valueExpr(layer), s.colors[0]];
+    for (let i = 1; i < s.stops.length; i++) e.push(s.stops[i], s.colors[i]);
+    return ['case', ['<=', valueExpr(layer), -9999], '#334155', e];
+  }
+
+  function opacityExpr(layer, base) {
+    const p = ['to-number', ['get', 'p' + state.year], 0];
+    if (state.metric === 'change') {
+      const b = ['to-number', ['get', 'p' + state.base], 0];
+      return ['case', ['all', ['<=', p, 0], ['<=', b, 0]], 0, base];
+    }
+    return ['case', ['>', p, 0], base, 0];
+  }
+
+  const MESH_LAYERS = ['m10-fill', 'm1k-fill'];
+
+  function render() {
+    if (!map.isStyleLoaded()) return;
+    const isMesh = state.unit === 'mesh';
+    map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
+    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : ['case', ['has', 'p2020'], 0.92, 0.35]);
+    for (const id of MESH_LAYERS) {
+      map.setLayoutProperty(id, 'visibility', isMesh ? 'visible' : 'none');
+      if (isMesh) {
+        map.setPaintProperty(id, 'fill-color', colorExpr('mesh'));
+        map.setPaintProperty(id, 'fill-opacity', opacityExpr('mesh', 0.95));
+      }
+    }
+    map.setPaintProperty('muni-line', 'line-opacity', isMesh ? 0.35 : 0.8);
+    map.setPaintProperty('muni-line', 'line-color', isMesh ? '#64748b' : '#0b1220');
+    drawLegend();
+    drawNation();
+    writeHash();
+  }
+
+  // ---- UI
+  const $ = (id) => document.getElementById(id);
+  const yearIn = $('year'), yearOut = $('yearOut'), kind = $('kind'), baseSel = $('base');
+  YEARS.forEach((y) => baseSel.add(new Option(y + '年', y)));
+
+  function syncUI() {
+    yearIn.value = state.year;
+    yearOut.textContent = state.year;
+    const fut = state.year >= FUTURE_FROM;
+    kind.textContent = fut ? '推計' : '実績';
+    kind.classList.toggle('future', fut);
+    baseSel.value = state.base;
+    $('baseRow').hidden = state.metric !== 'change';
+    for (const g of ['unit', 'metric']) {
+      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g]));
+    }
+  }
+
+  function setYear(y) {
+    state.year = y;
+    if (state.metric === 'aging' && y < 2020) state.year = 2020;
+    syncUI();
+    render();
+  }
+  yearIn.addEventListener('input', () => setYear(+yearIn.value));
+  baseSel.addEventListener('change', () => { state.base = +baseSel.value; render(); });
+  for (const g of ['unit', 'metric']) {
+    $(g).addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      state[g] = b.dataset.v;
+      if (g === 'metric' && state.metric === 'change' && state.year === state.base) state.year = 2050;
+      setYear(state.year);
+      hideTip();
+    });
+  }
+
+  let timer = null;
+  $('play').addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    $('play').textContent = '❚❚';
+    $('play').setAttribute('aria-label', '停止');
+    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : 1995);
+    timer = setInterval(() => {
+      if (state.year >= 2070) { stop(); return; }
+      setYear(state.year + 5);
+    }, 800);
+  });
+  function stop() {
+    clearInterval(timer); timer = null;
+    $('play').textContent = '▶';
+    $('play').setAttribute('aria-label', '再生');
+  }
+
+  function drawLegend() {
+    const s = SCALES[state.metric];
+    const title = state.metric === 'change' ? `増減率（${state.base}年比）` : s.title;
+    const bar = s.colors.map((c) => `<span style="background:${c}"></span>`).join('');
+    const labs = [s.stops[1], s.stops[Math.floor(s.stops.length / 2)], s.stops[s.stops.length - 1]].map(s.fmt);
+    $('legend').innerHTML = `<div class="title">${title}</div><div class="bar">${bar}</div>` +
+      `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>`;
+  }
+
+  // ---- national totals and sparkline
+  let muniTable = null, nation = null;
+  fetch('data/muni.json').then((r) => r.json()).then((t) => {
+    muniTable = t;
+    nation = YEARS.map((y) => Object.values(t).reduce((a, m) => a + (m['p' + y] || 0), 0));
+    drawNation();
+  });
+
+  function sparkPath(vals, w, h, pad) {
+    const max = Math.max(...vals), min = Math.min(...vals);
+    const sx = (i) => pad + (i / (vals.length - 1)) * (w - pad * 2);
+    const sy = (v) => h - pad - ((v - min) / ((max - min) || 1)) * (h - pad * 2);
+    const pts = vals.map((v, i) => [sx(i), sy(v)]);
+    return { pts, sx, sy };
+  }
+
+  function sparkSVG(vals, w, h) {
+    const { pts } = sparkPath(vals, w, h, 4);
+    const split = YEARS.indexOf(FUTURE_FROM) - 1;
+    const line = (a) => a.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+    const i = YEARS.indexOf(state.year);
+    return `<path d="${line(pts.slice(0, split + 1))}" fill="none" stroke="#e2e8f0" stroke-width="2"/>` +
+      `<path d="${line(pts.slice(split))}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="4 3"/>` +
+      `<line x1="${pts[i][0]}" x2="${pts[i][0]}" y1="0" y2="${h}" stroke="#f59e0b" stroke-width="1"/>` +
+      `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.5" fill="#f59e0b"/>`;
+  }
+
+  function fmtPop(v) {
+    if (v >= 1e8) return (v / 1e8).toFixed(2) + '億人';
+    if (v >= 1e4) return (v / 1e4).toFixed(v >= 1e6 ? 0 : 1) + '万人';
+    return Math.round(v).toLocaleString('ja-JP') + '人';
+  }
+
+  function drawNation() {
+    if (!nation) return;
+    const i = YEARS.indexOf(state.year);
+    $('nationVal').textContent = fmtPop(nation[i]);
+    $('spark').innerHTML = sparkSVG(nation, 300, 70);
+  }
+
+  // ---- tooltip
+  const tip = $('tip');
+  let hoverId = null;
+  function hideTip() {
+    tip.hidden = true;
+    if (hoverId !== null) map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false });
+    hoverId = null;
+  }
+
+  function describe(p, isMuni) {
+    const y = state.year;
+    const pop = p['p' + y] || 0;
+    const area = isMuni ? p.area : p.a;
+    let main = fmtPop(pop);
+    const lines = [];
+    if (state.metric === 'density') lines.push(`人口密度 ${Math.round(pop / area).toLocaleString('ja-JP')}人/km²`);
+    if (state.metric === 'change') {
+      const b = p['p' + state.base] || 0;
+      lines.push(b > 0 ? `${state.base}年比 ${((pop / b - 1) * 100 >= 0 ? '+' : '')}${((pop / b - 1) * 100).toFixed(1)}%` : `${state.base}年は0人`);
+    }
+    if (state.metric === 'aging') {
+      const r = p['r' + Math.max(y, 2020)];
+      lines.push(r != null ? `高齢化率 ${r}%` : '高齢化率 データなし');
+    }
+    const p20 = p.p2020 || 0;
+    if (y !== 2020 && state.metric !== 'change' && p20 > 0) lines.push(`2020年比 ${((pop / p20 - 1) * 100 >= 0 ? '+' : '')}${((pop / p20 - 1) * 100).toFixed(1)}%`);
+    return { main, lines };
+  }
+
+  map.on('mousemove', (e) => {
+    const isMesh = state.unit === 'mesh';
+    const layers = isMesh ? MESH_LAYERS.filter((id) => map.getLayer(id)) : ['muni-fill'];
+    const f = map.queryRenderedFeatures(e.point, { layers })[0];
+    const fm = map.queryRenderedFeatures(e.point, { layers: ['muni-fill'] })[0];
+    if (!f) { hideTip(); return; }
+    const p = f.properties;
+    const isMuni = !isMesh;
+    if (isMuni && p.p2020 == null) { hideTip(); return; }
+    if (fm && hoverId !== fm.id) {
+      if (hoverId !== null) map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false });
+      hoverId = fm.id;
+      map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: true });
+    }
+    const muniName = fm ? `${fm.properties.pref} ${fm.properties.name}` : '';
+    const sizeName = { 'm10-fill': '約10kmメッシュ', 'm1k-fill': '1kmメッシュ', 'm500-fill': '500mメッシュ' }[f.layer.id];
+    const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
+    const d = describe(p, isMuni);
+    const vals = YEARS.map((y) => p['p' + y] || 0);
+    tip.innerHTML = `<div class="n">${title}</div><div class="d">${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}</div>` +
+      `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
+      `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`;
+    tip.hidden = false;
+    const r = map.getContainer().getBoundingClientRect();
+    const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
+    const yy = Math.min(e.point.y + 14, r.height - tip.offsetHeight - 8);
+    tip.style.left = x + 'px';
+    tip.style.top = yy + 'px';
+  });
+  map.on('mouseout', hideTip);
+
+  function writeHash() {
+    const c = map.getCenter();
+    const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`;
+    history.replaceState(null, '', h);
+  }
+  map.on('moveend', writeHash);
+
+  map.on('load', () => {
+    syncUI(); render();
+    if (window.innerWidth <= 640) {
+      document.querySelectorAll('.maplibregl-ctrl-attrib').forEach((el) => el.classList.remove('maplibregl-compact-show'));
+    }
+  });
+  syncUI();
+})();
