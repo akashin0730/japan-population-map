@@ -23,6 +23,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - 500mメッシュ（`mesh500.pmtiles`, 182MB）は GitHub の1ファイル100MB上限を超えるので、現在は載せていない（`scripts/build_tiles.sh` で再生成できる）
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
+- `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 
 ## 属性
@@ -49,3 +50,8 @@ https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html
 
 表示しているもの：洪水浸水想定区域（想定最大規模）、内水、高潮、津波、土砂災害警戒区域（土石流・急傾斜地・地すべり）、家屋倒壊等氾濫想定区域（氾濫流・河岸侵食）。
 液状化・大規模盛土造成地・ため池は規約上「第三者が権利を有するもの」とされているので入れていない。
+
+## 財政力指数
+総務省「主要財政指標一覧」（令和6年度）の全市町村・全都道府県の Excel から `scripts/build_fiscal.py` で `data/fiscal.json` を作る。
+https://www.soumu.go.jp/iken/shihyo_ichiran.html （政府標準利用規約、出典を書けば商用可）
+政令市の区は市全体の値。年度を更新するときは新しい Excel で作り直し、`index.html` の `?v=` の番号を上げる。
