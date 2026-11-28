@@ -27,7 +27,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging'].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal'].includes(p[2])) state.metric = p[2];
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
@@ -40,7 +40,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ）」を加工して作成';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ）」を加工して作成';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -111,11 +111,31 @@
       colors: ['#134e4a', '#0f766e', '#14b8a6', '#a3e635', '#facc15', '#f97316', '#dc2626', '#7f1d1d'],
       fmt: (v) => v + '%',
     },
+    fiscal: {
+      title: '財政力指数',
+      stops: [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0],
+      colors: ['#7f1d1d', '#b91c1c', '#ea580c', '#f59e0b', '#fde68a', '#93c5fd', '#3b82f6', '#1e3a8a'],
+      fmt: (v) => v.toFixed(1),
+    },
   };
+
+  // ---- 財政力指数（総務省「主要財政指標一覧」）: 市区町村単位、年に関係なく最新年度の値
+  let fiscal = null, fiscalMatch = null;
+  fetch('data/fiscal.json?v=3').then((r) => r.json()).then((d) => {
+    fiscal = d;
+    const e = ['match', ['get', 'code']];
+    for (const [k, v] of Object.entries(d.muni)) if (v[0] != null) e.push(k, v[0]);
+    e.push(-9999);
+    fiscalMatch = e;
+    render();
+  });
+  const isFiscal = () => state.metric === 'fiscal';
+  const showMesh = () => state.unit === 'mesh' && !isFiscal();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
 
   function valueExpr(layer) {
+    if (isFiscal()) return fiscalMatch || -9999;
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
     if (state.metric === 'density') return ['case', ['<', p, 0], -9999, ['/', p, ['max', ['coalesce', ['get', areaKey(layer)], 1], 0.01]]];
     if (state.metric === 'change') {
@@ -146,7 +166,7 @@
   let ready = false;
   function render() {
     if (!ready) return;
-    const isMesh = state.unit === 'mesh';
+    const isMesh = showMesh();
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
     const dim = state.hazards.length ? 0.35 : 1;
@@ -210,6 +230,7 @@
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
+    $('yearBox').hidden = isFiscal();
     for (const g of ['unit', 'metric']) {
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g]));
     }
@@ -254,11 +275,13 @@
 
   function drawLegend() {
     const s = SCALES[state.metric];
-    const title = state.metric === 'change' ? `増減率（${state.base}年比）` : s.title;
+    const title = state.metric === 'change' ? `増減率（${state.base}年比）`
+      : isFiscal() ? `財政力指数（${fiscal ? fiscal.year : ''}・市区町村）` : s.title;
     const bar = s.colors.map((c) => `<span style="background:${c}"></span>`).join('');
     const labs = [s.stops[1], s.stops[Math.floor(s.stops.length / 2)], s.stops[s.stops.length - 1]].map(s.fmt);
     $('legend').innerHTML = `<div class="title">${title}</div><div class="bar">${bar}</div>` +
-      `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>`;
+      `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>` +
+      (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。</div>' : '');
   }
 
   // ---- national totals and sparkline
@@ -311,6 +334,18 @@
   }
 
   function describe(p, isMuni) {
+    if (isFiscal()) {
+      const f = fiscal && fiscal.muni[p.code];
+      const lines = [];
+      if (!f) return { main: 'データなし', lines };
+      if (f[3]) lines.push(`${p.name.slice(0, p.name.indexOf('市') + 1)}全体の値`);
+      if (f[1] != null) lines.push(`経常収支比率 ${f[1]}%`);
+      if (f[2] != null) lines.push(`将来負担比率 ${f[2]}%`);
+      const pf = fiscal.pref[p.pref];
+      if (pf != null) lines.push(`${p.pref}の財政力指数 ${pf.toFixed(2)}`);
+      lines.push(`人口 ${fmtPop(p.p2020 || 0)}（2020年）`);
+      return { main: `財政力指数 ${f[0].toFixed(2)}`, lines };
+    }
     const y = state.year;
     const pop = p['p' + y] || 0;
     const area = isMuni ? p.area : p.a;
@@ -331,7 +366,7 @@
   }
 
   map.on('mousemove', (e) => {
-    const isMesh = state.unit === 'mesh';
+    const isMesh = showMesh();
     const layers = isMesh ? MESH_LAYERS.filter((id) => map.getLayer(id)) : ['muni-fill'];
     const f = map.queryRenderedFeatures(e.point, { layers })[0];
     const fm = map.queryRenderedFeatures(e.point, { layers: ['muni-fill'] })[0];
@@ -349,9 +384,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    tip.innerHTML = `<div class="n">${title}</div><div class="d">${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}</div>` +
+    const when = isFiscal() ? (fiscal ? fiscal.year : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`;
+      (isFiscal() ? '' : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
