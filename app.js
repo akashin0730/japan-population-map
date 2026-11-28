@@ -1,10 +1,10 @@
-/* 日本の人口マップ */
+/* 地図重ね */
 (() => {
   const YEARS = [];
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, blank: false, labels: false };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 8;
+  const DATA_V = 9;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -92,14 +92,92 @@
       if (bldgLoaded) for (const id of ['bldg-fill', 'bldg-line']) map.setLayoutProperty(id, 'visibility', state.bldg ? 'visible' : 'none');
       return;
     }
-    map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
-      minzoom: 4, maxzoom: 16, attribution: '建物：国土地理院ベクトルタイル（地理院地図Vector）' });
+    if (!map.getSource('gsibv')) map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
+      minzoom: 4, maxzoom: 16, attribution: '地名・建物：国土地理院ベクトルタイル（地理院地図Vector）' });
     const before = map.getLayer('tr-shinkansen') ? 'tr-shinkansen' : map.getLayer('tr-highway-casing') ? 'tr-highway-casing' : 'muni-hover';
     map.addLayer({ id: 'bldg-fill', type: 'fill', source: 'gsibv', 'source-layer': 'building', minzoom: BLDG_MINZOOM,
       paint: { 'fill-color': ['match', ['get', 'ftCode'], 3102, '#7dd3fc', 3103, '#c4b5fd', 3112, '#7dd3fc', '#e2e8f0'], 'fill-opacity': 0.8 } }, before);
     map.addLayer({ id: 'bldg-line', type: 'line', source: 'gsibv', 'source-layer': 'building', minzoom: BLDG_MINZOOM,
       paint: { 'line-color': '#0b1220', 'line-width': 0.5, 'line-opacity': 0.6 } }, before);
     bldgLoaded = true;
+  }
+
+  // ---- 建物ごとの築年（国土交通省 PLATEAU 3D都市モデル、PDL1.0・CC BY 互換で商用可）
+  // 築年が入っている都市だけ、都市ごとの PMTiles（tiles/bldg/<code>.pmtiles、ズーム14〜15）を見えている範囲だけ読み込む
+  const AGE_STEPS = [
+    { max: 1970, c: '#b91c1c', l: '1970年以前' },
+    { max: 1980, c: '#f97316', l: '1971〜80年' },
+    { max: 2000, c: '#fde047', l: '1981〜2000年' },
+    { max: 2010, c: '#60a5fa', l: '2001〜10年' },
+    { max: 9999, c: '#2563eb', l: '2011年以降' },
+  ];
+  const AGE_NONE = '#64748b';
+  const BLDG_USE = { 401: '業務施設', 402: '商業施設', 403: '宿泊施設', 404: '商業系複合施設', 411: '住宅', 412: '共同住宅',
+    413: '店舗等併用住宅', 414: '店舗等併用共同住宅', 415: '作業所併用住宅', 421: '官公庁施設', 422: '文教厚生施設',
+    431: '運輸倉庫施設', 441: '工場', 451: '農林漁業用施設', 452: '供給処理施設', 453: '防衛施設', 454: 'その他' };
+  const ageColor = () => {
+    const e = ['step', ['get', 'y'], AGE_STEPS[0].c];
+    for (let i = 1; i < AGE_STEPS.length; i++) e.push(AGE_STEPS[i - 1].max + 1, AGE_STEPS[i].c);
+    return ['case', ['has', 'y'], e, AGE_NONE];
+  };
+  let plateau = null;
+  const ageLoaded = new Set();
+  const ageLayers = () => [...ageLoaded].map((c) => `age-${c}`);
+  function ensureAge() {
+    const vis = state.age ? 'visible' : 'none';
+    for (const id of ageLayers()) map.setLayoutProperty(id, 'visibility', vis);
+    if (map.getLayer('age-cities')) map.setLayoutProperty('age-cities', 'visibility', vis);
+    if (map.getLayer('age-cities-label')) map.setLayoutProperty('age-cities-label', 'visibility', vis);
+    if (!state.age) return;
+    if (!plateau) {
+      fetch(`data/plateau.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { plateau = d; ensureAge(); syncBldgNote(); });
+      return;
+    }
+    if (!map.getSource('age-cities')) {
+      map.addSource('age-cities', { type: 'geojson', data: { type: 'FeatureCollection', features: plateau.cities.map((c) => ({
+        type: 'Feature', properties: { n: c.n, c: c.c }, geometry: { type: 'Point', coordinates: [(c.b[0] + c.b[2]) / 2, (c.b[1] + c.b[3]) / 2] } })) } });
+      map.addLayer({ id: 'age-cities', type: 'circle', source: 'age-cities', maxzoom: 13,
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3, 10, 7], 'circle-color': '#f97316', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1.5 } }, 'muni-hover');
+    }
+    if (map.getZoom() < 13) return;
+    const v = map.getBounds();
+    for (const c of plateau.cities) {
+      if (ageLoaded.has(c.c)) continue;
+      if (c.b[0] > v.getEast() || c.b[2] < v.getWest() || c.b[1] > v.getNorth() || c.b[3] < v.getSouth()) continue;
+      map.addSource(`age-${c.c}`, { type: 'vector', url: tiles(`bldg/${c.c}`), attribution: '築年：国土交通省「PLATEAU」を加工して作成' });
+      const before = map.getLayer('tr-shinkansen') ? 'tr-shinkansen' : map.getLayer('tr-highway-casing') ? 'tr-highway-casing' : 'muni-hover';
+      map.addLayer({ id: `age-${c.c}`, type: 'fill', source: `age-${c.c}`, 'source-layer': 'b', minzoom: BLDG_MINZOOM,
+        paint: { 'fill-color': ageColor(), 'fill-opacity': 0.9, 'fill-outline-color': '#0b1220' } }, before);
+      ageLoaded.add(c.c);
+    }
+  }
+
+  // ---- 地名（国土地理院ベクトルタイルの注記: 110 市区町村名, 210 町字名, 800 町丁目名など）
+  let labelsLoaded = false;
+  function ensureLabels() {
+    if (!state.labels && !labelsLoaded) return;
+    if (!labelsLoaded) {
+      if (!map.getSource('gsibv')) map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
+        minzoom: 4, maxzoom: 16, attribution: '地名・建物：国土地理院ベクトルタイル（地理院地図Vector）' });
+      const halo = () => (state.blank ? '#ffffff' : '#0b1220');
+      map.addLayer({ id: 'labels-muni', type: 'symbol', source: 'gsibv', 'source-layer': 'label', minzoom: 8,
+        filter: ['in', ['get', 'annoCtg'], ['literal', [110, 120, 130, 140]]],
+        layout: { 'text-field': ['get', 'knj'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 14, 15], 'text-padding': 4 },
+        paint: { 'text-color': '#f8fafc', 'text-halo-color': halo(), 'text-halo-width': 1.3 } });
+      // 町字名（210）はズーム14まで、それより拡大したら丁目まで入った町名（800）に切り替える
+      map.addLayer({ id: 'labels-town', type: 'symbol', source: 'gsibv', 'source-layer': 'label', minzoom: 12.5,
+        filter: ['step', ['zoom'], ['==', ['get', 'annoCtg'], 210], 14.5, ['==', ['get', 'annoCtg'], 800]],
+        layout: { 'text-field': ['get', 'knj'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 16, 13], 'text-padding': 2 },
+        paint: { 'text-color': '#e2e8f0', 'text-halo-color': halo(), 'text-halo-width': 1.1 } });
+      labelsLoaded = true;
+    }
+    for (const id of ['labels-muni', 'labels-town']) {
+      // 白地図には市区町村名が描かれているので、白地図のときは町名だけ出す
+      map.setLayoutProperty(id, 'visibility', state.labels && !(state.blank && id === 'labels-muni') ? 'visible' : 'none');
+      map.setPaintProperty(id, 'text-color', state.blank ? '#0f172a' : id === 'labels-muni' ? '#f8fafc' : '#e2e8f0');
+      map.setPaintProperty(id, 'text-halo-color', state.blank ? '#ffffff' : '#0b1220');
+    }
+    for (const id of ['labels-muni', 'labels-town']) map.moveLayer(id);
   }
 
   // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards/transport/buildings
@@ -113,7 +191,7 @@
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
-    if (p[9] === 'b') state.bldg = true;
+    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.blank = p[9].includes('w'); state.labels = p[9].includes('l'); }
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -134,15 +212,20 @@
     maxBounds: [[115, 17], [160, 50]],
     attributionControl: false,
     preserveDrawingBuffer: true,
+    localIdeographFontFamily: '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif',
     style: {
       version: 8,
+      glyphs: location.origin + location.pathname.replace(/[^/]*$/, '') + 'fonts/{fontstack}/{range}.pbf',
       sources: {
         muni: { type: 'vector', url: tiles('muni'), attribution: ATTR },
         m10: { type: 'vector', url: tiles('mesh10') },
         m1k: { type: 'vector', url: tiles('mesh1k') },
+        blank: { type: 'raster', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 5, maxzoom: 14,
+          attribution: '背景：地理院タイル（白地図）' },
       },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#0b1220' } },
+        { id: 'blank', type: 'raster', source: 'blank', layout: { visibility: 'none' }, paint: { 'raster-opacity': 1 } },
         { id: 'land', type: 'fill', source: 'muni', 'source-layer': 'muni', paint: { 'fill-color': '#1e293b' } },
         { id: 'muni-fill', type: 'fill', source: 'muni', 'source-layer': 'muni', paint: { 'fill-color': '#000', 'fill-opacity': 0.92 } },
         { id: 'm10-fill', type: 'fill', source: 'm10', 'source-layer': 'm10', maxzoom: 7.5, paint: { 'fill-color': '#000' } },
@@ -289,15 +372,16 @@
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
     const dim = state.hazards.length ? 0.35 : 1;
-    const muniOp = (k) => ['case', ['has', 'p2020'], 0.92 * dim * k, 0.35 * dim * k];
+    const bk = state.blank ? 0.6 : 1; // 白地図のときは色分けを半透明にして下の地図を見せる
+    const muniOp = (k) => ['case', ['has', 'p2020'], 0.92 * dim * k * bk, 0.35 * dim * k * bk];
     // 建物の形を出しているときは、拡大したら色分けを薄くして建物を見やすくする
-    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : state.bldg
+    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : state.bldg || state.age
       ? ['interpolate', ['linear'], ['zoom'], BLDG_MINZOOM - 1, muniOp(1), BLDG_MINZOOM + 0.5, muniOp(0.35)] : muniOp(1));
     for (const id of MESH_LAYERS) {
       map.setLayoutProperty(id, 'visibility', isMesh ? 'visible' : 'none');
       if (isMesh) {
         map.setPaintProperty(id, 'fill-color', colorExpr('mesh'));
-        map.setPaintProperty(id, 'fill-opacity', opacityExpr('mesh', 0.95 * dim));
+        map.setPaintProperty(id, 'fill-opacity', opacityExpr('mesh', 0.95 * dim * (state.blank ? 0.6 : 1)));
       }
     }
     for (const h of HAZARDS) {
@@ -305,6 +389,11 @@
     }
     ensureTransport();
     ensureBuildings();
+    ensureAge();
+    ensureLabels();
+    map.setLayoutProperty('blank', 'visibility', state.blank ? 'visible' : 'none');
+    map.setLayoutProperty('land', 'visibility', state.blank ? 'none' : 'visible');
+    map.setPaintProperty('bg', 'background-color', state.blank ? '#f8fafc' : '#0b1220');
     for (const tr of TRANSPORT) {
       for (const id of trLayerIds(tr)) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.transport.includes(tr.id) ? 'visible' : 'none');
     }
@@ -349,12 +438,25 @@
     syncUI(); render();
   });
 
-  $('bldg').addEventListener('click', () => {
-    state.bldg = !state.bldg;
-    if (state.bldg && map.getZoom() < BLDG_MINZOOM) $('bldgNote').hidden = false;
-    syncUI(); render();
+  $('bldg').addEventListener('click', () => { state.bldg = !state.bldg; syncUI(); render(); });
+  // 旧耐震の割合は市区町村の色分けを切り替える（もう一度押すと人口密度に戻る）
+  $('oldhouse').addEventListener('click', () => {
+    state.metric = isOld() ? 'density' : 'oldhouse';
+    setYear(state.year);
+    hideTip();
   });
-  map.on('zoomend', () => { $('bldgNote').hidden = !state.bldg || map.getZoom() >= BLDG_MINZOOM; });
+  $('blank').addEventListener('click', () => { state.blank = !state.blank; syncUI(); render(); });
+  $('labels').addEventListener('click', () => { state.labels = !state.labels; syncUI(); render(); });
+  $('age').addEventListener('click', () => { state.age = !state.age; syncUI(); render(); });
+  map.on('zoomend', () => syncBldgNote());
+  map.on('moveend', () => { if (state.age && ready) ensureAge(); });
+  function syncBldgNote() {
+    const z = map.getZoom(), on = state.bldg || state.age;
+    $('bldgNote').hidden = !on || z >= BLDG_MINZOOM;
+    $('bldgNote').textContent = state.age ? `築年はオレンジの点の都市（${plateau ? plateau.cities.length : ''}都市）だけです。拡大すると建物ごとに色が付きます。` : '建物の形は、もっと拡大すると表示されます。';
+    $('ageLegend').innerHTML = state.age ? '<div class="age-bar">' + AGE_STEPS.map((a) => `<span><i style="background:${a.c}"></i>${a.l}</span>`).join('') +
+      `<span><i style="background:${AGE_NONE}"></i>不明</span></div><div class="note">1980年以前（赤・オレンジ）は旧耐震基準の目安。PLATEAU の建築年は都市計画基礎調査などによるもので、年が入っていない建物もあります。</div>` : '';
+  }
 
   function drawHazardLegend() {
     const on = HAZARDS.filter((h) => state.hazards.includes(h.id));
@@ -381,7 +483,11 @@
     $('baseRow').hidden = state.metric !== 'change';
     $('yearBox').hidden = isOld();
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
-    $('bldgNote').hidden = !state.bldg || (typeof map !== 'undefined' && map.getZoom() >= BLDG_MINZOOM);
+    $('age').setAttribute('aria-pressed', String(state.age));
+    $('blank').setAttribute('aria-pressed', String(state.blank));
+    $('labels').setAttribute('aria-pressed', String(state.labels));
+    $('oldhouse').setAttribute('aria-pressed', String(isOld()));
+    syncBldgNote();
     if (isFiscal()) {
       kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year >= 2030);
@@ -613,6 +719,37 @@
     return true;
   }
 
+  function ageTip(e) {
+    if (!state.age) return false;
+    if (map.getZoom() < 13 && map.getLayer('age-cities')) {
+      const c = map.queryRenderedFeatures([[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]], { layers: ['age-cities'] })[0];
+      if (!c) return false;
+      const ci = plateau.cities.find((x) => x.c === c.properties.c);
+      showTip(e, `<div class="n">${ci.n}</div><div class="d">建物ごとの築年あり（PLATEAU ${ci.y}年度）</div>` +
+        `<div class="d">${ci.k.toLocaleString('ja-JP')}棟のうち ${ci.p}% に築年</div><div class="d">拡大すると建物ごとに色が付きます</div>`);
+      return true;
+    }
+    if (map.getZoom() < BLDG_MINZOOM || !ageLoaded.size) return false;
+    const f = map.queryRenderedFeatures(e.point, { layers: ageLayers() })[0];
+    if (!f) return false;
+    const p = f.properties, now = new Date().getFullYear();
+    const main = p.y ? `${p.y}年築（築${now - p.y}年）` : '築年不明';
+    const lines = [];
+    if (p.y) lines.push(p.y <= 1980 ? '旧耐震基準の目安（1980年以前）' : p.y <= 2000 ? '新耐震基準（1981年以降）' : '新耐震基準・2000年の改正後');
+    if (p.u && BLDG_USE[p.u]) lines.push(BLDG_USE[p.u]);
+    if (p.s) lines.push(`地上${p.s}階`);
+    showTip(e, `<div class="v">${main}</div>` + lines.map((l) => `<div class="d">${l}</div>`).join('') + '<div class="d">出典：PLATEAU</div>');
+    return true;
+  }
+  function showTip(e, html) {
+    if (hoverId !== null) { map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false }); hoverId = null; }
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const r = map.getContainer().getBoundingClientRect();
+    tip.style.left = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(e.point.y + 14, r.height - tip.offsetHeight - 8) + 'px';
+  }
+
   function bldgTip(e) {
     if (!bldgLoaded || !state.bldg || map.getZoom() < BLDG_MINZOOM) return false;
     const f = map.queryRenderedFeatures(e.point, { layers: ['bldg-fill'] })[0];
@@ -633,6 +770,7 @@
 
   map.on('mousemove', (e) => {
     if (trTip(e)) return;
+    if (ageTip(e)) return;
     if (bldgTip(e)) return;
     const isMesh = showMesh();
     const layers = isMesh ? MESH_LAYERS.filter((id) => map.getLayer(id)) : ['muni-fill'];
@@ -667,7 +805,7 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', state.bldg ? 'b' : '-'];
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.blank ? 'w' : '') + (state.labels ? 'l' : '') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
       extra.map((x) => '/' + x).join('');

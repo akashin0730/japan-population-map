@@ -1,4 +1,4 @@
-# 日本の人口マップ（試作）
+# 地図重ね（日本の人口・災害・財政・交通・建物の重ね地図）
 
 公開URL: https://akashin0730.github.io/japan-population-map/
 
@@ -70,3 +70,14 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 ## 築年（住宅の建築時期）と建物の形
 - 「築年」：総務省「令和5年住宅・土地統計調査」第5-3表（住宅の所有の関係、建築の時期別住宅数－全国、都道府県、市区町村。e-Stat statInfId=000040209851）から `scripts/build_housing.py` で `data/housing.json` を作る。値は「1980年以前に建てられた住宅 ÷ 建築時期のわかる住宅」（旧耐震基準の目安）。対象は市・区と人口1万5千人以上の町村のみ（2020年の区域1,902のうち1,214）。e-Stat のデータは政府標準利用規約で、出典を書けば商用利用できる。
 - 「建物の形」：国土地理院のベクトルタイル（地理院地図Vector、`experimental_bvmap` の `building` レイヤー、ズーム14以上）をブラウザで直接読み込む。地理院コンテンツ利用規約で、出典を書けば商用利用できる。種類（ftCode: 3101 普通建物、3102 堅ろう建物、3103 高層建物）で色分けする。建物ごとの築年はない。
+
+## 建物ごとの築年（PLATEAU）
+国土交通省 PLATEAU の3D都市モデル（CityGML、PDL1.0・CC BY 互換で商用可）から、建物の足元の形と建築年（`bldg:yearOfConstruction`）、地上階数、用途を取り出し、都市ごとに `tiles/bldg/<市区町村コード>.pmtiles`（レイヤー `b`、ズーム14〜15、属性 y/s/u）を作る。
+- `scripts/plateau/survey.py`：データカタログ（api.plateau.reearth.io/datacatalog/plateau-datasets）の全都市について、CityGML の zip から建物ファイルを2つだけ読み、建築年の入り具合を調べる。zip は HTTP の Range で中身の一覧と必要なファイルだけ取る（`rzip.py`）。
+- `scripts/plateau/runall.sh` → `extract.py`（1行1建物の GeoJSON）→ tippecanoe（`-Z14 -z15`）。
+- `scripts/plateau/index.py`：建築年が2割以上入っている都市だけを `data/plateau.json`（都市名・範囲・棟数・建築年の割合）にまとめる。2026年11月時点で105都市・約900万棟、タイルは合計約310MB。
+東京23区・横浜・大阪・名古屋などは PLATEAU のデータに建築年が入っていないため対象外。
+
+## 地名・白地図
+- 地名：国土地理院ベクトルタイルの `label` レイヤー（annoCtg 110〜140 市区町村、210 町字、800 町丁目）。漢字・かなはブラウザのフォント（`localIdeographFontFamily`）、英数字・全角記号だけ `fonts/` のグリフを使う。
+- 白地図：地理院タイル `blank`。白地図には市区町村名が描かれているので、白地図のときは町名だけ重ねる。
