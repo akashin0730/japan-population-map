@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [] };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 7;
+  const DATA_V = 8;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -83,17 +83,37 @@
   }
   const shownTrLayers = () => TRANSPORT.filter((tr) => state.transport.includes(tr.id)).flatMap(trLayerIds).filter((id) => map.getLayer(id));
 
-  // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards
+  // ---- 建物の形（国土地理院ベクトルタイル「地理院地図Vector」、地理院コンテンツ利用規約・出典明示で商用可）
+  const BLDG_TYPE = { 3101: '普通建物', 3102: '堅ろう建物', 3103: '高層建物', 3111: '普通無壁舎', 3112: '堅ろう無壁舎' };
+  const BLDG_MINZOOM = 14;
+  let bldgLoaded = false;
+  function ensureBuildings() {
+    if (bldgLoaded || !state.bldg) {
+      if (bldgLoaded) for (const id of ['bldg-fill', 'bldg-line']) map.setLayoutProperty(id, 'visibility', state.bldg ? 'visible' : 'none');
+      return;
+    }
+    map.addSource('gsibv', { type: 'vector', tiles: ['https://cyberjapandata.gsi.go.jp/xyz/experimental_bvmap/{z}/{x}/{y}.pbf'],
+      minzoom: 4, maxzoom: 16, attribution: '建物：国土地理院ベクトルタイル（地理院地図Vector）' });
+    const before = map.getLayer('tr-shinkansen') ? 'tr-shinkansen' : map.getLayer('tr-highway-casing') ? 'tr-highway-casing' : 'muni-hover';
+    map.addLayer({ id: 'bldg-fill', type: 'fill', source: 'gsibv', 'source-layer': 'building', minzoom: BLDG_MINZOOM,
+      paint: { 'fill-color': ['match', ['get', 'ftCode'], 3102, '#7dd3fc', 3103, '#c4b5fd', 3112, '#7dd3fc', '#e2e8f0'], 'fill-opacity': 0.8 } }, before);
+    map.addLayer({ id: 'bldg-line', type: 'line', source: 'gsibv', 'source-layer': 'building', minzoom: BLDG_MINZOOM,
+      paint: { 'line-color': '#0b1220', 'line-width': 0.5, 'line-opacity': 0.6 } }, before);
+    bldgLoaded = true;
+  }
+
+  // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards/transport/buildings
   function readHash() {
     const p = location.hash.replace(/^#/, '').split('/');
     if (p.length < 4) return null;
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal'].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'oldhouse'].includes(p[2])) state.metric = p[2];
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
-    if (p[8]) state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
+    if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
+    if (p[9] === 'b') state.bldg = true;
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -181,7 +201,26 @@
       colors: ['#7f1d1d', '#b91c1c', '#ea580c', '#f59e0b', '#fde68a', '#93c5fd', '#3b82f6', '#1e3a8a'],
       fmt: (v) => v.toFixed(1),
     },
+    oldhouse: {
+      title: '1980年以前に建てられた住宅の割合',
+      stops: [0, 10, 15, 20, 25, 30, 40, 50],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c'],
+      fmt: (v) => v + '%',
+    },
   };
+
+  // ---- 住宅の建築時期（総務省「令和5年住宅・土地統計調査」）: 市・区と人口1万5千人以上の町村のみ
+  const HOUSE_PERIODS = ['〜1970', '71〜80', '81〜90', '91〜2000', '01〜10', '11〜20', '21〜'];
+  let housing = null, housingMatch = null;
+  fetch('data/housing.json?v=8').then((r) => r.json()).then((d) => {
+    housing = d;
+    const e = ['match', ['get', 'code']];
+    for (const [k, v] of Object.entries(d.muni)) e.push(k, v.o);
+    e.push(-9999);
+    housingMatch = e;
+    render();
+  });
+  const isOld = () => state.metric === 'oldhouse';
 
   // ---- 財政力指数（総務省「主要財政指標一覧」）: 市区町村単位、年に関係なく最新年度の値
   let fiscal = null, fiscalMatch = null;
@@ -208,12 +247,14 @@
     }
     return estCache[i];
   }
-  const showMesh = () => state.unit === 'mesh' && !isFiscal();
+  const muniOnly = () => isFiscal() || isOld();
+  const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
 
   function valueExpr(layer) {
     if (isFiscal()) return fiscalExpr();
+    if (isOld()) return housingMatch || -9999;
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
     if (state.metric === 'density') return ['case', ['<', p, 0], -9999, ['/', p, ['max', ['coalesce', ['get', areaKey(layer)], 1], 0.01]]];
     if (state.metric === 'change') {
@@ -248,7 +289,10 @@
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
     const dim = state.hazards.length ? 0.35 : 1;
-    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : ['case', ['has', 'p2020'], 0.92 * dim, 0.35 * dim]);
+    const muniOp = (k) => ['case', ['has', 'p2020'], 0.92 * dim * k, 0.35 * dim * k];
+    // 建物の形を出しているときは、拡大したら色分けを薄くして建物を見やすくする
+    map.setPaintProperty('muni-fill', 'fill-opacity', isMesh ? 0 : state.bldg
+      ? ['interpolate', ['linear'], ['zoom'], BLDG_MINZOOM - 1, muniOp(1), BLDG_MINZOOM + 0.5, muniOp(0.35)] : muniOp(1));
     for (const id of MESH_LAYERS) {
       map.setLayoutProperty(id, 'visibility', isMesh ? 'visible' : 'none');
       if (isMesh) {
@@ -260,6 +304,7 @@
       h.tiles.forEach((_, i) => map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none'));
     }
     ensureTransport();
+    ensureBuildings();
     for (const tr of TRANSPORT) {
       for (const id of trLayerIds(tr)) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.transport.includes(tr.id) ? 'visible' : 'none');
     }
@@ -304,6 +349,13 @@
     syncUI(); render();
   });
 
+  $('bldg').addEventListener('click', () => {
+    state.bldg = !state.bldg;
+    if (state.bldg && map.getZoom() < BLDG_MINZOOM) $('bldgNote').hidden = false;
+    syncUI(); render();
+  });
+  map.on('zoomend', () => { $('bldgNote').hidden = !state.bldg || map.getZoom() >= BLDG_MINZOOM; });
+
   function drawHazardLegend() {
     const on = HAZARDS.filter((h) => state.hazards.includes(h.id));
     // 同じ凡例（浸水深）を使うものは1つにまとめる
@@ -327,6 +379,9 @@
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
+    $('yearBox').hidden = isOld();
+    $('bldg').setAttribute('aria-pressed', String(state.bldg));
+    $('bldgNote').hidden = !state.bldg || (typeof map !== 'undefined' && map.getZoom() >= BLDG_MINZOOM);
     if (isFiscal()) {
       kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year >= 2030);
@@ -342,6 +397,7 @@
     state.year = y;
     if (state.metric === 'aging' && y < 2020) state.year = 2020;
     if (isFiscal() && y < 2025) state.year = 2025;
+    if (isOld()) stop();
     syncUI();
     render();
   }
@@ -384,7 +440,9 @@
     $('legend').innerHTML = `<div class="title">${title}</div><div class="bar">${bar}</div>` +
       `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>` +
       (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。' +
-        (fiscalEstIdx() >= 0 ? '<br>目安は将来推計人口から計算した独自試算で、公式の予測ではありません（「データについて」参照）。' : '2030年以降は将来の目安（独自試算）になります。') + '</div>' : '');
+        (fiscalEstIdx() >= 0 ? '<br>目安は将来推計人口から計算した独自試算で、公式の予測ではありません（「データについて」参照）。' : '2030年以降は将来の目安（独自試算）になります。') + '</div>' : '') +
+      (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
+        '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
   }
 
   // ---- national totals and sparkline
@@ -442,6 +500,17 @@
       `<div class="d sp-lab"><span>${x0}</span><span>${ept.length ? '実績｜目安' : ''}</span><span>${x1}</span></div>`;
   }
 
+  // 建築時期ごとの住宅の割合（1980年以前は赤系）
+  function periodBars(d) {
+    const W = 180, H = 40, n = d.length, bw = W / n, mx = Math.max(...d, 1);
+    const bars = d.map((v, i) => {
+      const h = (v / mx) * (H - 2);
+      return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${i < 2 ? '#ea580c' : '#93c5fd'}"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>` +
+      `<div class="d sp-lab"><span>${HOUSE_PERIODS[0]}</span><span>${HOUSE_PERIODS[3]}</span><span>${HOUSE_PERIODS[n - 1]}</span></div>`;
+  }
+
   function fmtPop(v) {
     if (v >= 1e8) return (v / 1e8).toFixed(2) + '億人';
     if (v >= 1e4) return (v / 1e4).toFixed(v >= 1e6 ? 0 : 1) + '万人';
@@ -465,6 +534,15 @@
   }
 
   function describe(p, isMuni) {
+    if (isOld()) {
+      const h = housing && housing.muni[p.code];
+      if (!h) return { main: 'データなし', lines: ['人口1万5千人未満の町村は調査の対象外'] };
+      const lines = [`1981年以降 ${(100 - h.o).toFixed(1)}%`];
+      if (h.n) lines.push(`住宅 ${h.n.toLocaleString('ja-JP')}戸`);
+      const pf = housing.pref[p.pref];
+      if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${housing.nation}%`);
+      return { main: `1980年以前 ${h.o}%`, lines, periods: h.d };
+    }
     if (isFiscal()) {
       const f = fiscal && fiscal.muni[p.code];
       const lines = [];
@@ -535,8 +613,27 @@
     return true;
   }
 
+  function bldgTip(e) {
+    if (!bldgLoaded || !state.bldg || map.getZoom() < BLDG_MINZOOM) return false;
+    const f = map.queryRenderedFeatures(e.point, { layers: ['bldg-fill'] })[0];
+    if (!f) return false;
+    const fm = map.queryRenderedFeatures(e.point, { layers: ['muni-fill'] })[0];
+    let extra = '';
+    if (isOld() && fm && housing && housing.muni[fm.properties.code]) extra = `<div class="d">この市区町村の1980年以前の住宅 ${housing.muni[fm.properties.code].o}%</div>`;
+    if (hoverId !== null) { map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false }); hoverId = null; }
+    tip.innerHTML = `<div class="n">${BLDG_TYPE[f.properties.ftCode] || '建物'}</div>` +
+      (fm ? `<div class="d">${fm.properties.pref} ${fm.properties.name}</div>` : '') + extra +
+      '<div class="d">建物ごとの築年はこのデータにはありません</div>';
+    tip.hidden = false;
+    const r = map.getContainer().getBoundingClientRect();
+    tip.style.left = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(e.point.y + 14, r.height - tip.offsetHeight - 8) + 'px';
+    return true;
+  }
+
   map.on('mousemove', (e) => {
     if (trTip(e)) return;
+    if (bldgTip(e)) return;
     const isMesh = showMesh();
     const layers = isMesh ? MESH_LAYERS.filter((id) => map.getLayer(id)) : ['muni-fill'];
     const f = map.queryRenderedFeatures(e.point, { layers })[0];
@@ -555,10 +652,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
@@ -570,9 +667,10 @@
 
   function writeHash() {
     const c = map.getCenter();
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', state.bldg ? 'b' : '-'];
+    while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
-      (state.hazards.length || state.transport.length ? '/' + (state.hazards.join(',') || '-') : '') +
-      (state.transport.length ? '/' + state.transport.join(',') : '');
+      extra.map((x) => '/' + x).join('');
     history.replaceState(null, '', h);
   }
   map.on('moveend', writeHash);
