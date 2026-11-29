@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 21;
+  const DATA_V = 22;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -321,18 +321,12 @@
     subst: { g: 'none', name: '変電所', src: 'substations', attr: '', minzoom: 6, with: 'grid',
       paint: { 'circle-radius': rz(1.8, 5), 'circle-color': '#0b1220', 'circle-stroke-color': '#f59e0b', 'circle-stroke-width': 1.6 }, label: 12,
       tip: (p) => `<div class="n">${p.n || '変電所'}</div><div class="d">変電所${p.v ? `（${p.v}kV）` : ''}</div>` + (p.o ? `<div class="d">${p.o}</div>` : '') + '<div class="d">出典：© OpenStreetMap contributors</div>' },
-    semi: { g: 'ind', name: '半導体工場', chip: '#22d3ee', src: 'semis', attr: '半導体工場：各社の発表・報道をもとに作成', minzoom: 0,
-      paint: { 'circle-radius': rz(4, 9), 'circle-color': ['match', ['get', 's'], 'op', '#22d3ee', 'uc', '#a5f3fc', 'rgba(34,211,238,0.08)'],
-        'circle-stroke-color': ['match', ['get', 's'], 'op', '#0b1220', 'uc', '#0b1220', 'x', '#64748b', '#22d3ee'], 'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 'x', 2, 1.2] }, label: 7,
-      legend: '<span class="k"><i style="background:#22d3ee"></i>稼働中</span><span class="k"><i style="background:#a5f3fc"></i>建設・立ち上げ中</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #22d3ee"></i>計画</span><div>新設・増設が話題の主な半導体関連工場を、発表・報道から手作業でまとめたもの（2026年時点の目安、約20件）。位置は市町村くらいの目安。物流倉庫やほかの工場の新設は、商用で使える全国のデータが見つからないため載せていません。</div>',
-      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div><div class="d">${{ op: '稼働中', uc: '建設・立ち上げ中', pl: '計画', x: '中止' }[p.s]}${p.x ? `（${p.x}）` : ''}</div><div class="d">各社の発表・報道から（位置は市町村くらいの目安）</div>` },
-    afm: { g: 'geo', name: '活断層', chip: '#ef4444', line: true, raster: 'https://cyberjapandata.gsi.go.jp/xyz/afm/{z}/{x}/{y}.png', rmin: 11, rmax: 16,
-      attr: '活断層：国土地理院「都市圏活断層図」',
-      legend: '<span class="k"><i class="ln" style="background:#ef4444"></i>活断層（赤い線）</span><div>国土地理院「都市圏活断層図」。活断層は赤い線で、背景の色は地形の区分（台地・低地など）です。主に都市とその周りだけで、拡大（ズーム11以上）すると表示します。</div>' },
-    volc: { g: 'geo', name: '活火山', chip: '#dc2626', src: 'volcanoes', attr: '活火山：気象庁', minzoom: 0,
-      paint: { 'circle-radius': rz(4, 9), 'circle-color': '#dc2626', 'circle-stroke-color': '#fde68a', 'circle-stroke-width': 1.5 }, label: 6,
-      legend: '<span class="k"><i style="background:#dc2626;box-shadow:0 0 0 1.5px #fde68a"></i>活火山</span><div>気象庁の活火山（約110）。地すべり地形は商用利用の条件が合うデータが見つからないため載せていません（土砂災害の警戒区域は「災害」にあります）。</div>',
-      tip: (p) => `<div class="n">${p.n}</div><div class="d">活火山</div><div class="d">出典：気象庁</div>` },
+    semi: { g: 'ind', name: '半導体工場', chip: '#22d3ee', src: 'semis', attr: '半導体工場：各社の公開情報・報道をもとに作成', minzoom: 0,
+      paint: { 'circle-radius': rz(4, 9),
+        'circle-color': ['case', ['==', ['get', 's'], 'pl'], 'rgba(34,211,238,0.08)', ['==', ['get', 's'], 'x'], 'rgba(100,116,139,0.3)', ['==', ['get', 's'], 'uc'], '#fde047', ['==', ['get', 'k'], 'w'], '#a78bfa', '#22d3ee'],
+        'circle-stroke-color': ['match', ['get', 's'], 'pl', '#22d3ee', 'x', '#64748b', '#0b1220'], 'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 'x', 1.5, 1.2] }, label: 8,
+      legend: '<span class="k"><i style="background:#22d3ee"></i>半導体工場</span><span class="k"><i style="background:#a78bfa"></i>ウエハ・材料</span><span class="k"><i style="background:#fde047"></i>新設・増設の建設中</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #22d3ee"></i>計画</span><span class="k"><i style="background:#64748b"></i>中止・撤退</span><div>主な半導体工場（前工程）とウエハ工場、新設・増設中の工場、約60件を各社の公開情報・報道から手作業でまとめた2026年時点の目安。後工程や小さな工場、製造装置・材料の工場の多くは含みません。位置は市町村くらいの目安。物流倉庫やほかの工場の新設は、商用で使える全国のデータが見つからないため載せていません。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}（位置は市町村くらいの目安）</div><div class="d">${{ op: '稼働中', uc: '建設・立ち上げ中', pl: '計画', x: '中止・撤退' }[p.s]}${p.x ? `・${p.x}` : ''}</div><div class="d">各社の公開情報・報道から</div>` },
   };
   const ptsLoaded = new Set();
   function ensurePts() {
@@ -492,6 +486,9 @@
     return null;
   }
   const view = readHash();
+  // 財政の指標は2025年から、高齢化率は2020年から
+  if (['fiscal', 'risk'].includes(state.metric) && state.year < 2025) state.year = 2025;
+  if (state.metric === 'aging' && state.year < 2020) state.year = 2020;
 
   // ---- map
   const protocol = new pmtiles.Protocol();
@@ -555,6 +552,8 @@
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
   // ---- color scales
+  // 「財政リスク」の表示名（ボタン・凡例・ツールチップ）
+  const RISK_NAME = '財政ピンチ度';
   const SCALES = {
     density: {
       title: '人口密度（人/km²）',
@@ -581,7 +580,7 @@
       fmt: (v) => v.toFixed(1),
     },
     risk: {
-      title: '財政リスクの目安（独自の点数）',
+      title: `${RISK_NAME}（財政の余裕と人口の減り方から見た、財政の苦しくなりやすさ）`,
       stops: [0, 1, 2, 3, 4, 5, 6, 7],
       colors: ['#1e40af', '#3b82f6', '#93c5fd', '#fde68a', '#f59e0b', '#ea580c', '#dc2626', '#7f1d1d'],
       fmt: (v) => v + '点',
@@ -826,7 +825,7 @@
   });
 
   const infBox = $('infra');
-  const chipBoxes = { life: $('lifeChips'), ind: $('indChips'), geo: $('geoChips') };
+  const chipBoxes = { life: $('lifeChips'), ind: $('indChips') };
   for (const it of INFRA) {
     const b = document.createElement('button');
     b.dataset.v = it.id;
@@ -902,7 +901,7 @@
     $('age').setAttribute('aria-pressed', String(state.age));
     $('lp').setAttribute('aria-pressed', String(state.lp));
     $('labels').setAttribute('aria-pressed', String(state.labels));
-    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button, #geoChips button')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
+    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
     const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
     $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
     $('oldhouse').setAttribute('aria-pressed', String(isOld()));
@@ -968,8 +967,8 @@
         : `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>`) +
       (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。' +
         (fiscalEstIdx() >= 0 ? '<br>目安は将来推計人口から計算した独自試算で、公式の予測ではありません（「データについて」参照）。' : '2030年以降は将来の目安（独自試算）になります。') + '</div>' : '') +
-      (isRisk() ? '<div class="note">財政力指数・経常収支比率・実質公債費比率・将来負担比率と、その年までの30年間の人口の減り方を 0〜2点ずつ数えた合計（0〜10点）。' +
-        '点が高いほど財政が厳しくなりやすい目安で、「破綻」を判定するものではありません。政令市の区は市全体の財政の値です。' +
+      (isRisk() ? '<div class="note">「財政の余裕」（財政力指数・経常収支比率・実質公債費比率・将来負担比率の4つ）と「人口の減り方」（その年までの30年間）を、それぞれ 0〜2点で数えた合計（0〜10点）。' +
+        '点が高いほど、将来お金のやりくりが苦しくなりやすい町の目安で、「破綻」を判定するものではありません。政令市の区は市全体の財政の値です。' +
         (state.year >= 2030 ? '<br>2030年以降は独自試算です。財政力指数は人口推計から伸ばした目安、ほかの3つの財政指標は令和6年度の値のままで計算しています。' : '<br>2025年は令和6年度の実績。2030年以降は独自試算になります。') + '</div>' : '') +
       (state.metric === 'vacant' ? `<div class="note">2023年10月時点。全国 ${stats ? stats.vacant.nation : ''}%。別荘（二次的住宅）や賃貸・売却用の空き室も含みます。` +
         '使い道の決まっていない空き家の割合はマウスを乗せると出ます。人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '') +
@@ -1312,7 +1311,7 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isStat() ? { er: '救急告示病院まで（2020年）', vacant: '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `財政リスクの目安（${state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isStat() ? { er: '救急告示病院まで（2020年）', vacant: '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
       (isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
