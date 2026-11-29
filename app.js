@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 16;
+  const DATA_V = 17;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -223,7 +223,7 @@
     map.setLayoutProperty('lp-pt', 'visibility', state.lp ? 'visible' : 'none');
     map.setPaintProperty('lp-pt', 'circle-color', lpColor());
     map.moveLayer('lp-pt');
-    for (const id of ['inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) if (map.getLayer(id)) map.moveLayer(id);
+    for (const id of ['golf-pt', 'golf-label', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) if (map.getLayer(id)) map.moveLayer(id);
     $('lpOpts').hidden = !state.lp;
     for (const b of $('lpColor').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.lpc));
     const items = state.lpc === 'p' ? LP_PRICE.map((x) => [x.c, x.l]) : LP_CHG.map((c, i) => {
@@ -266,11 +266,12 @@
     { id: 'port', name: '港', color: '#2dd4bf' },
     { id: 'airport', name: '空港', color: '#f8fafc' },
     { id: 'dc', name: 'データセンター', color: '#ec4899' },
+    { id: 'golf', name: 'ゴルフ場', color: '#84cc16' },
   ];
   const INFRA_LINE_MIN = 11;
   const BRIDGE_ROAD = [2703, 2713, 2723], TUNNEL_ROAD = [2704, 2714, 2724];
   let infraLoaded = false;
-  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label'].filter((id) => map.getLayer(id));
+  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label', 'golf-pt'].filter((id) => map.getLayer(id));
   function ensureInfra() {
     if (!state.infra.length && !infraLoaded) return;
     if (!infraLoaded) {
@@ -310,8 +311,20 @@
       map.addLayer({ id: 'dc-label', type: 'symbol', source: 'dc', minzoom: 11,
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true },
         paint: { 'text-color': '#f9a8d4', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
+      // ゴルフ場: 国土数値情報 土地利用細分メッシュ（ゴルフ場のマスをまとめた点、scripts/golf.py）＋地理院の注記の名前
+      map.addSource('golf', { type: 'geojson', data: `data/golf.geojson?v=${DATA_V}`,
+        attribution: 'ゴルフ場：国土交通省「国土数値情報（土地利用細分メッシュ）」を加工して作成・名前は国土地理院ベクトルタイル' });
+      map.addLayer({ id: 'golf-pt', type: 'circle', source: 'golf',
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['interpolate', ['linear'], ['get', 'ha'], 15, 1.8, 200, 3.5], 12, ['interpolate', ['linear'], ['get', 'ha'], 15, 5, 200, 10]],
+          'circle-color': '#84cc16', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 } });
+      map.addLayer({ id: 'golf-label', type: 'symbol', source: 'golf', minzoom: 10,
+        layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
+        paint: { 'text-color': '#d9f99d', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       infraLoaded = true;
     }
+    for (const id of ['golf-pt', 'golf-label']) map.setLayoutProperty(id, 'visibility', state.infra.includes('golf') ? 'visible' : 'none');
+    map.setPaintProperty('golf-label', 'text-color', isBlank() ? '#3f6212' : '#d9f99d');
+    map.setPaintProperty('golf-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
     const on = (id) => state.infra.includes(id);
     for (const id of ['dc-pt', 'dc-label']) map.setLayoutProperty(id, 'visibility', on('dc') ? 'visible' : 'none');
     map.setPaintProperty('dc-label', 'text-color', isBlank() ? '#9d174d' : '#f9a8d4');
@@ -328,7 +341,7 @@
     }
     map.setPaintProperty('inf-pt-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
     map.setPaintProperty('inf-pt-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
-    for (const id of ['inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) map.moveLayer(id);
+    for (const id of ['golf-pt', 'golf-label', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label']) map.moveLayer(id);
   }
 
   // ---- URL hash: #year/unit/metric/base/zoom/lat/lng/hazards/transport/buildings
@@ -977,7 +990,10 @@
     if (!f) return false;
     const p = f.properties, id = f.layer.id;
     let html;
-    if (id === 'dc-pt') {
+    if (id === 'golf-pt') {
+      html = `<div class="n">${p.n || 'ゴルフ場（名前不明）'}</div><div class="d">ゴルフ場・約${p.ha}ha</div>` +
+        '<div class="d">出典：国土数値情報（土地利用細分メッシュ 2021年）・国土地理院ベクトルタイル</div>';
+    } else if (id === 'dc-pt') {
       const st = { op: '稼働中', uc: '建設中', pl: '計画・構想' }[p.s];
       html = `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div>` +
         `<div class="d">${st}${p.mw ? `・${p.mw.toLocaleString('ja-JP')}MW${p.mt ? `（${p.mt}）` : ''}` : ''}${p.w ? `・${p.w}` : ''}</div>` + (p.x ? `<div class="d">${p.x}</div>` : '') +
