@@ -24,6 +24,13 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
 - `data/rail.geojson`（4.8MB）・`data/station.geojson`・`data/highway.geojson`：鉄道・駅・高速道路（下記）
+- 暮らし・産業・地形の重ね（app.js の `PTS`、押したときにはじめて読み込む）
+  - `scripts/build_facilities.py` → 病院 `data/hospitals.geojson`（P04-20）、介護施設 `data/care.geojson`（P14-23、利用条件で商用不可の地域を除く）、学校 `data/schools.geojson`・閉校 `data/schools_closed.geojson`（P29-21/23 の比較）、`muni_stats.json` の救急病院までの距離 `er`（1km メッシュの人口で平均）
+  - `scripts/build_misc.py` → 活火山 `data/volcanoes.geojson`（気象庁 volcano_list.json）、駅の乗降客数 `data/passengers.geojson`（S12-24）
+  - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・道の駅・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
+  - `scripts/semis.py` → 主な半導体工場（手作業、`data/semis.geojson`）
+  - 活断層は国土地理院の都市圏活断層図タイル（afm）を直接表示
+- `data/muni_stats.json`：空き家率（令和5年住宅・土地統計調査 第1-2表）、外国人住民の割合・転入超過率（住民基本台帳 令和8年1月1日・令和7年人口動態）。`python3 scripts/build_stats.py <第1-2表.xlsx> <総計.xlsx> <外国人住民.xlsx> <日本人住民.xlsx>`（入手先は scripts/build_stats.py の先頭）
 - `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 
