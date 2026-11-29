@@ -26,10 +26,9 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - `data/rail.geojson`（4.8MB）・`data/station.geojson`・`data/highway.geojson`：鉄道・駅・高速道路（下記）
 - 暮らし・産業・地形の重ね（app.js の `PTS`、押したときにはじめて読み込む）
   - `scripts/build_facilities.py` → 病院 `data/hospitals.geojson`（P04-20）、介護施設 `data/care.geojson`（P14-23、利用条件で商用不可の地域を除く）、学校 `data/schools.geojson`・閉校 `data/schools_closed.geojson`（P29-21/23 の比較）、`muni_stats.json` の救急病院までの距離 `er`（1km メッシュの人口で平均）
-  - `scripts/build_misc.py` → 活火山 `data/volcanoes.geojson`（気象庁 volcano_list.json）、駅の乗降客数 `data/passengers.geojson`（S12-24）
+  - `scripts/build_misc.py` → 駅の乗降客数 `data/passengers.geojson`（S12-24）
   - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・道の駅・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
   - `scripts/semis.py` → 主な半導体工場（手作業、`data/semis.geojson`）
-  - 活断層は国土地理院の都市圏活断層図タイル（afm）を直接表示
 - `data/muni_stats.json`：空き家率（令和5年住宅・土地統計調査 第1-2表）、外国人住民の割合・転入超過率（住民基本台帳 令和8年1月1日・令和7年人口動態）。`python3 scripts/build_stats.py <第1-2表.xlsx> <総計.xlsx> <外国人住民.xlsx> <日本人住民.xlsx>`（入手先は scripts/build_stats.py の先頭）
 - `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
@@ -90,7 +89,7 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - 白地図：地理院タイル `blank`。白地図には市区町村名が描かれているので、白地図のときは町名だけ重ねる。
 - 白地図のときは、地理院タイル「陰影起伏図」（`hillshademap`、不透明度0.4）と、地理院地図Vector の `waterarea`（湖・海・広い川）と `river`（川の線）も重ねる。橋やトンネルの場所を分かりやすくするため。
 
-## 財政リスク
+## 財政ピンチ度（画面の表示名。内部の名前は risk）
 - `scripts/build_fiscal_risk.py`：総務省「令和6年度 全市町村の主要財政指標」（財政力指数・経常収支比率・実質公債費比率・将来負担比率）と、data/muni.json の 2020→2050年の人口推計から、5項目を 0〜2点ずつ数えた独自の点数（0〜10点）→ `data/fiscal_risk.json`。
 - 年ごと（2025〜2070年）にも点数を出す：財政力指数は 2030年以降 `data/fiscal.json` の独自試算、人口は「その年までの30年間の増減」、ほかの3指標は令和6年度の値のまま。2025年の点数は人口項目が1995→2025年になるので、令和6年度の決算と同じ時点の目安。
 - 「破綻」の判定ではなく目安。早期健全化基準（実質公債費比率25%、将来負担比率350%）を超える団体（令和6年度は夕張市のみ）には印を付ける。
