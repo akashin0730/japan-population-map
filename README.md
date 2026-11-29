@@ -99,3 +99,4 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - 空港：国土数値情報「空港データ（C28、2021年）」（商用可）の供用中の空港。
 - `scripts/build_infra.py` で `data/infra.geojson` にまとめる。
 - データセンター：`scripts/datacenters.py` → `data/datacenters.geojson`（約300件）。(1) Japan Data Center Watch の公開施設台帳 API（CSV・GeoJSON。利用条件は出典表示とリンク）、(2) 日本データセンター協会（JDCC）の会員のデータセンター一覧（既存の拠点。市区町村名から `scripts/muni_label_points.json`＝地理院地図Vector の市区町村名の注記の位置で目安の位置を付ける。都道府県までのものは除く）、(3) この2つにない建設中・計画を手作業で補った `MANUAL`。重なる施設は (1) を残す。同じ場所に重なる点は少しずらす。作り直すときは `python3 scripts/datacenters.py`（japandatacenter.org と www.jdcc.or.jp に接続できること）。
+- ゴルフ場：`scripts/golf.py` → `data/golf.geojson`（約2,000か所）。国土数値情報 土地利用細分メッシュ L03-b-21（2021年、100m メッシュ、CC BY 4.0）の区分 1600「ゴルフ場」のマスを、2マス以内のすき間を許してつなげ、15マス（15ha）以上を1か所とする。名前は範囲にかかる国土地理院ベクトルタイル z14 の注記（annoCtg 531）からゴルフ場らしい名前を取る。入力は各 1次メッシュの zip の dbf から `L03b_002 == "1600"` の `L03b_001` を抜き出した一覧（176ファイル、各 約22MB）。キャンプ場は商用可の全国データが見つからず未対応（OpenStreetMap はこの環境から接続できない）。
