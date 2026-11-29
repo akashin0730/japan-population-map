@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 15;
+  const DATA_V = 16;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -487,13 +487,27 @@
     riskMatch = e;
     render();
   });
+  const riskIdx = () => (risk ? Math.max(0, risk.years.indexOf(state.year)) : 0);
+  const riskCache = {};
+  function riskExpr() {
+    if (!risk) return -9999;
+    const i = riskIdx();
+    if (!riskCache[i]) {
+      const e = ['match', ['get', 'code']];
+      for (const [k, v] of Object.entries(risk.muni)) e.push(k, v.y[i]);
+      e.push(-9999);
+      riskCache[i] = e;
+    }
+    return riskCache[i];
+  }
   const isRisk = () => state.metric === 'risk';
+  // 年ごと: 財政力指数は2030年以降が独自試算、人口はその年までの30年間の増減、ほかの3つは令和6年度の値のまま
   const RISK_ITEMS = [
-    { n: '財政力指数', v: (o) => o.f?.toFixed(2), why: ['0.4未満で1点', '0.25未満で2点'] },
-    { n: '経常収支比率', v: (o) => o.k != null ? o.k + '%' : null, why: ['95%以上で1点', '98%以上で2点'] },
-    { n: '実質公債費比率', v: (o) => o.j != null ? o.j + '%' : null, why: ['12%以上で1点', '18%以上で2点'] },
-    { n: '将来負担比率', v: (o) => o.s != null ? o.s + '%' : 'なし', why: ['100%以上で1点', '200%以上で2点'] },
-    { n: '人口 2020→2050年', v: (o) => o.pc != null ? (o.pc > 0 ? '+' : '') + o.pc + '%' : null, why: ['25%以上減で1点', '40%以上減で2点'] },
+    { n: (i) => i ? '財政力指数（試算）' : '財政力指数', v: (o, i) => o.fy[i]?.toFixed(2) },
+    { n: () => '経常収支比率', v: (o) => o.k != null ? o.k + '%' : null },
+    { n: () => '実質公債費比率', v: (o) => o.j != null ? o.j + '%' : null },
+    { n: () => '将来負担比率', v: (o) => o.s != null ? o.s + '%' : 'なし' },
+    { n: (i, y) => `人口 ${y - 30}→${y}年`, v: (o, i) => o.py[i] != null ? (o.py[i] > 0 ? '+' : '') + o.py[i] + '%' : null },
   ];
   const riskLevel = (sc) => sc >= 7 ? '高い' : sc >= 5 ? 'やや高い' : sc >= 3 ? '中くらい' : '低い';
   // 2030年以降を選ぶと、人口推計から計算した独自試算の目安を表示する
@@ -518,7 +532,7 @@
   function valueExpr(layer) {
     if (isFiscal()) return fiscalExpr();
     if (isOld()) return housingMatch || -9999;
-    if (isRisk()) return riskMatch || -9999;
+    if (isRisk()) return riskExpr();
     if (isBlank()) return -9999;
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
     if (state.metric === 'density') return ['case', ['<', p, 0], -9999, ['/', p, ['max', ['coalesce', ['get', areaKey(layer)], 1], 0.01]]];
@@ -689,7 +703,7 @@
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
-    $('yearBox').hidden = isOld() || isBlank() || isRisk();
+    $('yearBox').hidden = isOld() || isBlank();
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
     $('age').setAttribute('aria-pressed', String(state.age));
     $('lp').setAttribute('aria-pressed', String(state.lp));
@@ -699,7 +713,7 @@
     $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
     $('oldhouse').setAttribute('aria-pressed', String(isOld()));
     syncBldgNote();
-    if (isFiscal()) {
+    if (isFiscal() || isRisk()) {
       kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year >= 2030);
     }
@@ -713,7 +727,7 @@
   function setYear(y) {
     state.year = y;
     if (state.metric === 'aging' && y < 2020) state.year = 2020;
-    if (isFiscal() && y < 2025) state.year = 2025;
+    if ((isFiscal() || isRisk()) && y < 2025) state.year = 2025;
     if (isOld()) stop();
     syncUI();
     render();
@@ -736,7 +750,7 @@
     if (timer) { stop(); return; }
     $('play').textContent = '❚❚';
     $('play').setAttribute('aria-label', '停止');
-    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : isFiscal() ? 2025 : 1995);
+    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : isFiscal() || isRisk() ? 2025 : 1995);
     timer = setInterval(() => {
       if (state.year >= 2070) { stop(); return; }
       setYear(state.year + 5);
@@ -760,8 +774,9 @@
         : `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>`) +
       (isFiscal() ? '<div class="note">1に近いほど自前の税収でまかなえている（1以上は普通交付税なし）。政令市の区は市全体の値。' +
         (fiscalEstIdx() >= 0 ? '<br>目安は将来推計人口から計算した独自試算で、公式の予測ではありません（「データについて」参照）。' : '2030年以降は将来の目安（独自試算）になります。') + '</div>' : '') +
-      (isRisk() ? '<div class="note">財政力指数・経常収支比率・実質公債費比率・将来負担比率（令和6年度）と、2050年までの人口の減り方を 0〜2点ずつ数えた合計（0〜10点）。' +
-        '点が高いほど財政が厳しくなりやすい目安で、「破綻」を判定するものではありません。政令市の区は市全体の財政の値です。</div>' : '') +
+      (isRisk() ? '<div class="note">財政力指数・経常収支比率・実質公債費比率・将来負担比率と、その年までの30年間の人口の減り方を 0〜2点ずつ数えた合計（0〜10点）。' +
+        '点が高いほど財政が厳しくなりやすい目安で、「破綻」を判定するものではありません。政令市の区は市全体の財政の値です。' +
+        (state.year >= 2030 ? '<br>2030年以降は独自試算です。財政力指数は人口推計から伸ばした目安、ほかの3つの財政指標は令和6年度の値のままで計算しています。' : '<br>2025年は令和6年度の実績。2030年以降は独自試算になります。') + '</div>' : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
   }
@@ -822,6 +837,14 @@
   }
 
   // 建築時期ごとの住宅の割合（1980年以前は赤系）
+  // 財政リスクの点数の移り変わり（2025〜2070年）
+  function riskBars(h) {
+    const w = 180 / h.length;
+    return `<svg viewBox="0 0 180 40" preserveAspectRatio="none">` + h.map((v, i) => {
+      const c = SCALES.risk.colors[Math.min(v, 7)], ht = 4 + v * 3.6, on = risk.years[i] === state.year;
+      return `<rect x="${(i * w + 1).toFixed(1)}" y="${(40 - ht).toFixed(1)}" width="${(w - 2).toFixed(1)}" height="${ht.toFixed(1)}" fill="${c}" ${on ? 'stroke="#fff" stroke-width="1.5"' : ''}/>`;
+    }).join('') + '</svg><div class="d">2025〜2070年の点数</div>';
+  }
   function periodBars(d) {
     const W = 180, H = 40, n = d.length, bw = W / n, mx = Math.max(...d, 1);
     const bars = d.map((v, i) => {
@@ -871,9 +894,11 @@
       const lines = [];
       if (o.x) lines.push('<b>法律の早期健全化基準を超えています</b>');
       if (o.w) lines.push(`財政は${p.name.slice(0, p.name.indexOf('市') + 1)}全体の値`);
-      RISK_ITEMS.forEach((it, i) => lines.push(`${'●'.repeat(o.p[i])}${'○'.repeat(2 - o.p[i])} ${it.n} ${it.v(o) ?? '—'}`));
-      lines.push(`人口 ${fmtPop(p.p2020 || 0)}（2020年）`);
-      return { main: `${o.sc}点（${riskLevel(o.sc)}）`, lines };
+      const i = riskIdx(), y = risk.years[i], pp = o.pp[i];
+      RISK_ITEMS.forEach((it, k) => lines.push(`${'●'.repeat(+pp[k])}${'○'.repeat(2 - pp[k])} ${it.n(i, y)} ${it.v(o, i) ?? '—'}`));
+      if (i) lines.push('経常収支・実質公債費・将来負担は令和6年度の値のまま');
+      lines.push(`人口 ${fmtPop(p['p' + y] || 0)}（${y}年${y > 2020 ? '・推計' : ''}）`);
+      return { main: `${o.y[i]}点（${riskLevel(o.y[i])}）`, lines, rhist: o.y };
     }
     if (isFiscal()) {
       const f = fiscal && fiscal.muni[p.code];
@@ -1049,10 +1074,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isRisk() ? '財政リスクの目安（令和6年度の決算と人口推計）' : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isRisk() ? `財政リスクの目安（${state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isBlank() || isRisk() ? '' : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isBlank() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);

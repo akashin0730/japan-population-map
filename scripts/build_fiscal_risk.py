@@ -13,11 +13,18 @@ usage: python3 scripts/build_fiscal_risk.py <全市町村の主要財政指標.x
   人口の増減      2020→2050年に 25%以上減る 1点、40%以上減る 2点（社人研の推計）
 法律の「早期健全化基準」（実質公債費比率25%、市町村の将来負担比率350%）を超えている団体は x=1 を付ける。
 政令市の区は市全体の財政の値と、区の人口推計を使う。
+
+年ごと（2025〜2070年、5年おき）の点数も出す（独自の目安。公式の予測ではない）:
+  財政力指数      2025年は令和6年度の実績、2030年以降は data/fiscal.json の独自試算（将来推計人口から伸ばした目安）
+  人口の増減      その年までの30年間の増減（例：2050年なら2020→2050年、2025年なら1995→2025年）
+  経常収支比率・実質公債費比率・将来負担比率  将来を推計する根拠がないので、令和6年度の値のまま
 """
 import json, sys
 import openpyxl
 
 T = json.load(open('data/muni.json'))
+FIS = json.load(open('data/fiscal.json'))
+YEARS = list(range(2025, 2071, 5))
 
 
 def pts(v, a, b, low=False):
@@ -54,14 +61,24 @@ def main(path):
         pc = round(100 * (p50 / p20 - 1), 1) if p20 and p50 is not None else None
         sc = [pts(f, 0.4, 0.25, low=True), pts(kk, 95, 98), pts(j, 12, 18), pts(s, 100, 200), pts(-pc if pc is not None else None, 25, 40)]
         o = {'sc': sum(sc), 'p': sc, 'f': f, 'k': kk, 'j': j, 's': s, 'pc': pc}
+        # 年ごと: y 点数, fy 財政力指数, py 30年間の人口増減(%), pp 項目ごとの点
+        est = (FIS['muni'].get(k) or {}).get('e') or []
+        o['y'], o['fy'], o['py'], o['pp'] = [], [], [], []
+        for y in YEARS:
+            fy = f if y == 2025 else (est[FIS['estYears'].index(y)] if FIS['estYears'].index(y) < len(est) else None)
+            a, b = v.get(f'p{y - 30}') or 0, v.get(f'p{y}')
+            py = round(100 * (b / a - 1), 1) if a and b is not None else None
+            pp = [pts(fy, 0.4, 0.25, low=True), sc[1], sc[2], sc[3], pts(-py if py is not None else None, 25, 40)]
+            o['y'].append(sum(pp)); o['fy'].append(fy); o['py'].append(py); o['pp'].append(''.join(map(str, pp)))
         if ward: o['w'] = 1
         if (j is not None and j >= 25) or (s is not None and s >= 350): o['x'] = 1
         out[k] = o
-    json.dump({'year': 2024, 'muni': out}, open('data/fiscal_risk.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'year': 2024, 'years': YEARS, 'muni': out}, open('data/fiscal_risk.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     import collections
     print(len(out), sorted(collections.Counter(o['sc'] for o in out.values()).items()), 'x', [T[k]['name'] for k, o in out.items() if o.get('x')])
-    top = sorted(out.items(), key=lambda kv: -kv[1]['sc'])[:15]
-    for k, o in top: print(T[k]['pref'], T[k]['name'], o)
+    for i, y in enumerate(YEARS):
+        c = collections.Counter(min(o['y'][i] // 1, 7) for o in out.values())
+        print(y, '0-2', sum(c[n] for n in (0, 1, 2)), '3-4', c[3] + c[4], '5-6', c[5] + c[6], '7+', c[7])
 
 
 if __name__ == '__main__':
