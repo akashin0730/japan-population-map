@@ -24,6 +24,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 - `img/hazard/`：ハザードの凡例画像（ハザードマップポータルサイトから取得）
 - `data/muni.json`：市区町村の値（全国合計の計算に使用）
 - `data/rail.geojson`（4.8MB）・`data/station.geojson`・`data/highway.geojson`：鉄道・駅・高速道路（下記）
+- `data/muni_stats.json`：空き家率（令和5年住宅・土地統計調査 第1-2表）、外国人住民の割合・転入超過率（住民基本台帳 令和8年1月1日・令和7年人口動態）。`python3 scripts/build_stats.py <第1-2表.xlsx> <総計.xlsx> <外国人住民.xlsx> <日本人住民.xlsx>`（入手先は scripts/build_stats.py の先頭）
 - `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）
 - `scripts/`：生データからタイルを作るスクリプト（下記）
 

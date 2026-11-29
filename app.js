@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 18;
+  const DATA_V = 19;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -364,7 +364,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'blank'].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'foreign', 'migr', 'blank'].includes(p[2])) state.metric = p[2];
     if (p[9] && p[9].includes('w')) state.metric = 'blank';
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
@@ -381,7 +381,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ）」を加工して作成';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ）」を加工して作成';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -469,6 +469,24 @@
       colors: ['#1e40af', '#3b82f6', '#93c5fd', '#fde68a', '#f59e0b', '#ea580c', '#dc2626', '#7f1d1d'],
       fmt: (v) => v + '点',
     },
+    vacant: {
+      title: '空き家率（住宅のうち空き家の割合）',
+      stops: [0, 8, 10, 12, 14, 17, 20, 25],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c'],
+      fmt: (v) => v + '%',
+    },
+    foreign: {
+      title: '外国人住民の割合',
+      stops: [0, 0.5, 1, 2, 3, 5, 8, 12],
+      colors: ['#1f2937', '#134e4a', '#0f766e', '#14b8a6', '#5eead4', '#a3e635', '#facc15', '#f97316'],
+      fmt: (v) => v + '%',
+    },
+    migr: {
+      title: '転入超過率（日本人の国内の引っ越し、1年間・人口千人あたり）',
+      stops: [-99, -10, -5, -2, 0, 2, 5, 10],
+      colors: ['#7f1d1d', '#dc2626', '#fb923c', '#fde68a', '#e5e7eb', '#93c5fd', '#3b82f6', '#1e3a8a'],
+      fmt: (v) => (v > 0 ? '+' : '') + v + '‰',
+    },
     oldhouse: {
       title: '1980年以前に建てられた住宅の割合',
       stops: [0, 10, 15, 20, 25, 30, 40, 50],
@@ -489,6 +507,22 @@
     render();
   });
   const isOld = () => state.metric === 'oldhouse';
+  // ---- 暮らしの指標（scripts/build_stats.py）: 空き家率（住宅・土地統計調査 2023）、外国人住民の割合・転入超過率（住民基本台帳）
+  let stats = null;
+  const statMatch = {};
+  fetch(`data/muni_stats.json?v=${DATA_V}`).then((r) => r.json()).then((d) => {
+    stats = d;
+    for (const k of Object.keys(d)) {
+      const e = ['match', ['get', 'code']];
+      for (const [c, v] of Object.entries(d[k].muni)) e.push(c, v.v);
+      e.push(-9999);
+      statMatch[k] = e;
+    }
+    render();
+  });
+  const STAT_KEYS = ['vacant', 'foreign', 'migr'];
+  const isStat = () => STAT_KEYS.includes(state.metric);
+  const fixedYear = () => isOld() || isStat();
   // 指標「白地図」: 色分けを出さず、国土地理院の白地図だけにする
   const isBlank = () => state.metric === 'blank';
 
@@ -550,7 +584,7 @@
     }
     return estCache[i];
   }
-  const muniOnly = () => isFiscal() || isRisk() || isOld() || isBlank();
+  const muniOnly = () => isFiscal() || isRisk() || isOld() || isStat() || isBlank();
   const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
@@ -558,6 +592,7 @@
   function valueExpr(layer) {
     if (isFiscal()) return fiscalExpr();
     if (isOld()) return housingMatch || -9999;
+    if (isStat()) return statMatch[state.metric] || -9999;
     if (isRisk()) return riskExpr();
     if (isBlank()) return -9999;
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
@@ -729,7 +764,7 @@
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
-    $('yearBox').hidden = isOld() || isBlank();
+    $('yearBox').hidden = fixedYear() || isBlank();
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
     $('age').setAttribute('aria-pressed', String(state.age));
     $('lp').setAttribute('aria-pressed', String(state.lp));
@@ -754,7 +789,7 @@
     state.year = y;
     if (state.metric === 'aging' && y < 2020) state.year = 2020;
     if ((isFiscal() || isRisk()) && y < 2025) state.year = 2025;
-    if (isOld()) stop();
+    if (fixedYear()) stop();
     syncUI();
     render();
   }
@@ -803,6 +838,10 @@
       (isRisk() ? '<div class="note">財政力指数・経常収支比率・実質公債費比率・将来負担比率と、その年までの30年間の人口の減り方を 0〜2点ずつ数えた合計（0〜10点）。' +
         '点が高いほど財政が厳しくなりやすい目安で、「破綻」を判定するものではありません。政令市の区は市全体の財政の値です。' +
         (state.year >= 2030 ? '<br>2030年以降は独自試算です。財政力指数は人口推計から伸ばした目安、ほかの3つの財政指標は令和6年度の値のままで計算しています。' : '<br>2025年は令和6年度の実績。2030年以降は独自試算になります。') + '</div>' : '') +
+      (state.metric === 'vacant' ? `<div class="note">2023年10月時点。全国 ${stats ? stats.vacant.nation : ''}%。別荘（二次的住宅）や賃貸・売却用の空き室も含みます。` +
+        '使い道の決まっていない空き家の割合はマウスを乗せると出ます。人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '') +
+      (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
+      (state.metric === 'migr' ? '<div class="note">2025年の1年間に、国内のほかの市区町村から引っ越してきた日本人から、出ていった日本人を引いた数を人口千人あたりにしたもの（‰）。青いほど人が移り住んでいる町です。人口の少ない町は数人の差で大きく振れます。</div>' : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
   }
@@ -913,6 +952,27 @@
       const pf = housing.pref[p.pref];
       if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${housing.nation}%`);
       return { main: `1980年以前 ${h.o}%`, lines, periods: h.d };
+    }
+    if (isStat()) {
+      const k = state.metric, o = stats && stats[k].muni[p.code];
+      if (!o) return { main: 'データなし', lines: k === 'vacant' ? ['人口1万5千人未満の町村は調査の対象外'] : [] };
+      const lines = [];
+      if (o.w) lines.push('区割りが変わったため市全体の値');
+      const pf = stats[k].pref[p.pref];
+      if (k === 'vacant') {
+        lines.push(`使い道の決まっていない空き家 ${o.o}%`, `空き家 ${o.n.toLocaleString('ja-JP')}戸`);
+        if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${stats.vacant.nation}%`);
+        return { main: `空き家率 ${o.v}%`, lines };
+      }
+      if (k === 'foreign') {
+        lines.push(`外国人住民 ${o.n.toLocaleString('ja-JP')}人`);
+        if (o.c != null) lines.push(`1年間で ${o.c > 0 ? '+' : ''}${o.c}%`);
+        if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${stats.foreign.nation}%`);
+        return { main: `外国人 ${o.v}%`, lines };
+      }
+      lines.push(`転入 ${o.i.toLocaleString('ja-JP')}人・転出 ${o.x.toLocaleString('ja-JP')}人（差 ${o.n > 0 ? '+' : ''}${o.n.toLocaleString('ja-JP')}人）`);
+      if (pf != null) lines.push(`${p.pref} ${pf > 0 ? '+' : ''}${pf}‰`);
+      return { main: `転入超過 ${o.v > 0 ? '+' : ''}${o.v}‰`, lines };
     }
     if (isRisk()) {
       const o = risk && risk.muni[p.code];
@@ -1110,10 +1170,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isRisk() ? `財政リスクの目安（${state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isStat() ? { vacant: '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `財政リスクの目安（${state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isBlank() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
