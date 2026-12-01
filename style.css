@@ -142,3 +142,6 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #ptsLegend .npp-t { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
 #ptsLegend .npp-t th, #ptsLegend .npp-t td { padding: 1px 6px; text-align: right; }
 #ptsLegend .npp-t th:first-child, #ptsLegend .npp-t td:first-child { text-align: left; }
+#buildRow { gap: 6px; flex-wrap: wrap; }
+#buildRow select { flex: 1 1 150px; min-width: 0; }
+#buildRow .seg { flex: 1 1 150px; }
