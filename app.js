@@ -34,17 +34,33 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 23;
+  const DATA_V = 24;
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
+  // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
   const BUILD_USES = [
-    { id: 'home', name: '住宅', full: '住宅（居住専用・準住宅・居住産業併用）', stops: [0, 150, 250, 350, 450, 550, 700, 1000] },
-    { id: 'all', name: 'すべての建物', full: 'すべての建物', stops: [0, 300, 500, 700, 900, 1300, 2000, 3000] },
-    { id: 'factory', name: '工場', full: '製造業の建物（工場など）', stops: [0, 5, 20, 50, 100, 200, 400, 1000] },
-    { id: 'logi', name: '物流・倉庫', full: '運輸業の建物（物流倉庫など）', stops: [0, 1, 10, 30, 100, 200, 500, 1000] },
-    { id: 'shop', name: 'お店', full: '卸売・小売業の建物（お店など）', stops: [0, 5, 15, 30, 50, 80, 150, 300] },
-    { id: 'it', name: '情報通信（データセンターなど）', full: '情報通信業の建物（データセンターなど）', stops: [0, 0.5, 2, 5, 10, 30, 100, 300] },
-    { id: 'hotel', name: 'ホテル・飲食', full: '宿泊・飲食サービス業の建物', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
-    { id: 'care', name: '病院・介護', full: '医療・福祉の建物', stops: [0, 5, 10, 20, 30, 50, 80, 150] },
+    { id: 'home', k: 'u', name: '住宅', full: '住宅（居住専用・準住宅・居住産業併用）', stops: [0, 150, 250, 350, 450, 550, 700, 1000] },
+    { id: 'all', k: 'u', name: 'すべての建物', full: 'すべての建物', stops: [0, 300, 500, 700, 900, 1300, 2000, 3000] },
+    { id: 'factory', k: 'u', name: '工場（製造業）', full: '製造業の建物（工場など）', stops: [0, 5, 20, 50, 100, 200, 400, 1000] },
+    { id: 'logi', k: 'u', name: '物流・倉庫（運輸業）', full: '運輸業の建物（物流倉庫など）', stops: [0, 1, 10, 30, 100, 200, 500, 1000] },
+    { id: 'shop', k: 'u', name: 'お店（卸売・小売業）', full: '卸売・小売業の建物（お店など）', stops: [0, 5, 15, 30, 50, 80, 150, 300] },
+    { id: 'it', k: 'u', name: '情報通信（データセンターなど）', full: '情報通信業の建物（データセンターなど）', stops: [0, 0.5, 2, 5, 10, 30, 100, 300] },
+    { id: 'hotel', k: 'u', name: 'ホテル・飲食', full: '宿泊・飲食サービス業の建物', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'care', k: 'u', name: '病院・介護（医療・福祉）', full: '医療・福祉の建物', stops: [0, 5, 10, 20, 30, 50, 80, 150] },
+    { id: 'edu', k: 'u', name: '学校・塾（教育）', full: '教育・学習支援業の建物（学校など）', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'svc', k: 'u', name: 'その他のサービス業', full: 'その他のサービス業の建物', stops: [0, 5, 10, 20, 30, 50, 100, 200] },
+    { id: 'estate', k: 'u', name: '不動産業', full: '不動産業の建物（貸しビルなど）', stops: [0, 0.5, 1, 2, 5, 10, 20, 50] },
+    { id: 'fin', k: 'u', name: '金融・保険業', full: '金融・保険業の建物', stops: [0, 0.5, 1, 2, 5, 10, 20, 50] },
+    { id: 'gov', k: 'u', name: '役所など（公務）', full: '公務の建物（役所など）', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'util', k: 'u', name: '電気・ガス・水道', full: '電気・ガス・熱供給・水道業の建物', stops: [0, 0.5, 1, 3, 5, 10, 30, 100] },
+    { id: 'agri', k: 'u', name: '農林水産業', full: '農林水産業の建物（畜舎・作業所など）', stops: [0, 1, 5, 10, 20, 50, 100, 300] },
+    { id: 'constr', k: 'u', name: '建設業・鉱業', full: '鉱業・採石業・建設業の建物', stops: [0, 1, 3, 5, 10, 20, 50, 100] },
+    { id: 'misc', k: 'u', name: 'ほかに分類されない', full: 'ほかに分類されない建物', stops: [0, 2, 5, 10, 20, 30, 50, 100] },
+    { id: 'wood', k: 's', name: '木造', full: '木造の建物', stops: [0, 150, 250, 300, 350, 450, 550, 800] },
+    { id: 'steel', k: 's', name: '鉄骨造', full: '鉄骨造の建物', stops: [0, 50, 100, 200, 300, 500, 800, 1500] },
+    { id: 'rc', k: 's', name: '鉄筋コンクリート造', full: '鉄筋コンクリート造の建物', stops: [0, 5, 20, 50, 100, 200, 400, 800] },
+    { id: 'src', k: 's', name: '鉄骨鉄筋コンクリート造', full: '鉄骨鉄筋コンクリート造の建物', stops: [0, 0.5, 2, 5, 10, 30, 60, 150] },
+    { id: 'cb', k: 's', name: 'コンクリートブロック造', full: 'コンクリートブロック造の建物', stops: [0, 0.1, 0.5, 1, 2, 5, 10, 30] },
+    { id: 'ostr', k: 's', name: 'その他の構造', full: 'その他の構造の建物', stops: [0, 1, 3, 5, 10, 20, 50, 100] },
   ];
   const buildUse = () => BUILD_USES.find((x) => x.id === state.cuse) || BUILD_USES[0];
   let trLoaded = { rail: false, road: false, plan: false };
@@ -648,7 +664,7 @@
     return { stops: buildUse().stops, colors: BUILD_COLORS, fmt: (v) => v.toLocaleString('ja-JP') + '㎡' };
   }
   function buildTitle() {
-    const u = buildUse();
+    const u = buildUse(), cons = consNow();
     return state.cmode === 'c'
       ? `${u.full}の着工床面積の増減（${cons ? cons.base : '2015〜2017年'} → ${cons ? cons.avg : '2023〜2025年'}）`
       : `${u.full}の着工床面積（人口千人あたり・1年、${cons ? cons.avg : '2023〜2025年'}の平均）`;
@@ -681,14 +697,15 @@
   });
   const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er'];
   const isStat = () => STAT_KEYS.includes(state.metric);
-  let cons = null, consLoading = false;
-  const consCache = {};
+  const consData = {}, consLoading = {}, consCache = {};
+  const consNow = () => consData[state.cuse];
   const isBuild = () => state.metric === 'build';
   function consExpr() {
+    const cons = consNow(), g = state.cuse;
     if (!cons) {
-      if (!consLoading) {
-        consLoading = true;
-        fetch(`data/construction.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { cons = d; render(); });
+      if (!consLoading[g]) {
+        consLoading[g] = true;
+        fetch(`data/construction/${g}.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { consData[g] = d; render(); });
       }
       return -9999;
     }
@@ -696,7 +713,7 @@
     if (!consCache[k]) {
       const e = ['match', ['get', 'code']];
       for (const [c, o] of Object.entries(cons.muni)) {
-        const v = o[state.cmode][state.cuse];
+        const v = o[state.cmode];
         if (v != null) e.push(c, state.cmode === 'v' ? v * 1000 : v);
       }
       e.push(-9999);
@@ -991,7 +1008,12 @@
   }
   yearIn.addEventListener('input', () => setYear(+yearIn.value));
   baseSel.addEventListener('change', () => { state.base = +baseSel.value; render(); });
-  BUILD_USES.forEach((u) => $('cuse').add(new Option(u.name, u.id)));
+  for (const [k, label] of [['u', '用途'], ['s', '構造']]) {
+    const og = document.createElement('optgroup');
+    og.label = label;
+    BUILD_USES.filter((u) => u.k === k).forEach((u) => og.appendChild(new Option(u.name, u.id)));
+    $('cuse').appendChild(og);
+  }
   $('cuse').addEventListener('change', () => { state.cuse = $('cuse').value; hideTip(); render(); });
   $('cmode').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
@@ -1054,11 +1076,12 @@
   }
 
   function buildNote() {
-    const u = buildUse(), n = cons && cons.nation;
-    const nat = n ? (state.cmode === 'c' ? `全国 ${n.c[u.id] > 0 ? '+' : ''}${n.c[u.id]}%` : `全国 ${Math.round(n.v[u.id] * 1000).toLocaleString('ja-JP')}㎡`) : '';
+    const u = buildUse(), cons = consNow(), n = cons && cons.nation;
+    const nat = n ? (state.cmode === 'c' ? `全国 ${n.c > 0 ? '+' : ''}${n.c}%` : `全国 ${Math.round(n.v * 1000).toLocaleString('ja-JP')}㎡`) : '';
     return `<div class="note">${nat ? nat + '。' : ''}建築工事の届け出から集計した、その年に工事を始めた建物の床面積（新築・増築・改築）です。` +
       (state.cmode === 'c' ? '10年前の3年平均と比べた増減です。着工の少ない町は1件で大きく振れます。10年前に着工がなかった町は灰色です。'
         : '年ごとのばらつきをならすため3年の平均を、2025年の人口千人あたりにしています。大きな工場や倉庫が1つ建つだけで大きく振れます。') +
+      (u.k === 's' ? '構造は建物の骨組みの種類です。鉄筋コンクリート造・鉄骨鉄筋コンクリート造の住宅が多い町はマンションが多い目安になります。' : '') +
       (u.id === 'it' ? 'データセンターは主に「情報通信業」に入りますが、不動産業など別の用途で届け出られたものは入りません。' : '') + '</div>';
   }
 
@@ -1142,7 +1165,7 @@
       const h = ((v || 0) / mx) * (H - 2);
       return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${i >= n - 3 ? '#f472b6' : '#a78bfa'}"/>`;
     }).join('');
-    const ys = cons.years;
+    const ys = consNow().years;
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>` +
       `<div class="d sp-lab"><span>${ys[0]}</span><span>着工床面積の推移</span><span>${ys[ys.length - 1]}</span></div>`;
   }
@@ -1206,18 +1229,19 @@
       return { main: `転入超過 ${o.v > 0 ? '+' : ''}${o.v}‰`, lines };
     }
     if (isBuild()) {
-      const o = cons && cons.muni[p.code];
+      const cons = consNow(), o = cons && cons.muni[p.code];
       if (!o) return { main: cons ? 'データなし' : '読み込み中…', lines: [] };
-      const u = buildUse(), ser = o.s[u.id], last = ser[ser.length - 1], ly = cons.years[cons.years.length - 1];
+      const u = buildUse(), ser = o.s, last = ser[ser.length - 1], ly = cons.years[cons.years.length - 1];
       const lines = [];
       if (o.w) lines.push('区割りが変わったため、市全体の値を人口で割り振った目安');
-      lines.push(`${ly}年 ${fmtM2(last || 0)}（${(o.n[u.id] || 0).toLocaleString('ja-JP')}棟）`);
-      const v = o.v[u.id], c = o.c[u.id];
+      lines.push(`${ly}年 ${fmtM2(last || 0)}（${(o.n || 0).toLocaleString('ja-JP')}棟）`);
+      const v = o.v, c = o.c;
       if (state.cmode === 'c') { if (v != null) lines.push(`人口千人あたり ${Math.round(v * 1000).toLocaleString('ja-JP')}㎡/年（${cons.avg}平均）`); }
       else if (c != null) lines.push(`${cons.base}平均から ${c > 0 ? '+' : ''}${c}%`);
       const pf = cons.pref[p.pref];
-      if (pf) lines.push(state.cmode === 'c' ? `${p.pref} ${pf.c[u.id] > 0 ? '+' : ''}${pf.c[u.id]}%／全国 ${cons.nation.c[u.id] > 0 ? '+' : ''}${cons.nation.c[u.id]}%`
-        : `${p.pref} ${Math.round(pf.v[u.id] * 1000).toLocaleString('ja-JP')}㎡／全国 ${Math.round(cons.nation.v[u.id] * 1000).toLocaleString('ja-JP')}㎡`);
+      const nt = cons.nation, sg = (x) => (x > 0 ? '+' : '') + x;
+      if (pf) lines.push(state.cmode === 'c' ? `${p.pref} ${pf.c == null ? '—' : sg(pf.c) + '%'}／全国 ${sg(nt.c)}%`
+        : `${p.pref} ${Math.round(pf.v * 1000).toLocaleString('ja-JP')}㎡／全国 ${Math.round(nt.v * 1000).toLocaleString('ja-JP')}㎡`);
       const main = state.cmode === 'c' ? (c == null ? '増減なし（10年前の着工なし）' : `${c > 0 ? '+' : ''}${c}%`) : `${Math.round((v || 0) * 1000).toLocaleString('ja-JP')}㎡／千人・年`;
       return { main, lines, series: ser };
     }
