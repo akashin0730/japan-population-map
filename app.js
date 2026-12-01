@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 31;
+  const DATA_V = 32;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -350,6 +350,7 @@
     subst: { g: 'none', name: '変電所', src: 'substations', attr: '', minzoom: 6, with: 'grid',
       paint: { 'circle-radius': rz(1.8, 5), 'circle-color': '#0b1220', 'circle-stroke-color': '#f59e0b', 'circle-stroke-width': 1.6 }, label: 12,
       tip: (p) => `<div class="n">${p.n || '変電所'}</div><div class="d">変電所${p.v ? `（${p.v}kV）` : ''}</div>` + (p.o ? `<div class="d">${p.o}</div>` : '') + '<div class="d">出典：© OpenStreetMap contributors</div>' },
+    parea: { g: 'ind', name: '電力の余裕', chip: '#4ade80', custom: true, legend: () => pareaLegend() },
     npp: { g: 'ind', name: '原発', chip: '#f43f5e', src: 'nuclear', attr: '原発の状態：資源エネルギー庁・原子力規制委員会・日本原子力産業協会・各社の公開情報をもとに作成', minzoom: 0,
       paint: { 'circle-radius': rz(['interpolate', ['linear'], ['get', 'mw'], 500, 3.2, 1400, 5.5], ['interpolate', ['linear'], ['get', 'mw'], 500, 9, 1400, 15]),
         'circle-color': ['case', ['has', 'c'], 'rgba(0,0,0,0)', ['==', ['get', 's'], 'run'], '#f43f5e', ['==', ['get', 's'], 'ok'], '#fb923c', ['==', ['get', 's'], 'rv'], '#facc15', '#64748b'],
@@ -369,11 +370,17 @@
   const NPP_S = { run: '再稼働済み（稼働中）', ok: '審査に合格・まだ動いていない', rv: '審査中', na: '審査の申請をしていない' };
   const NPP_AREAS = ['北海道', '東北', '東京', '中部', '北陸', '関西', '中国', '四国', '九州'];
   let nppData = null, nppRestart = false;
+  let nppLoading = false;
+  function loadNpp() {
+    if (nppData || nppLoading) return;
+    nppLoading = true;
+    fetch(`data/nuclear.geojson?v=${DATA_V}`).then((r) => r.json()).then((j) => { nppData = j.features.map((f) => f.properties); ensurePts(); });
+  }
   function nppLegend() {
     const sw = (c, ring) => `<i style="background:${ring ? 'transparent' : c};${ring ? `box-shadow:0 0 0 2px ${c}` : ''}"></i>`;
     let h = `<span class="k">${sw('#f43f5e')}稼働中</span><span class="k">${sw('#fb923c')}合格・未稼働</span><span class="k">${sw('#facc15')}審査中</span><span class="k">${sw('#64748b')}未申請</span><span class="k">${sw('#facc15', 1)}建設中</span>`;
     if (!nppData) {
-      fetch(`data/nuclear.geojson?v=${DATA_V}`).then((r) => r.json()).then((j) => { nppData = j.features.map((f) => f.properties); ensurePts(); });
+      loadNpp();
       return h;
     }
     const gw = (a) => (a.reduce((t, p) => t + p.mw, 0) / 1000);
@@ -406,9 +413,67 @@
       : PTS.npp.paint['circle-stroke-color']);
     ensurePts();
   });
+  // ---- 電力の余裕: 電力広域的運営推進機関（OCCTO）「電力需給検証報告書」(2026年5月) の 2026年度夏季見通し、8月前半・最小予備率時（夕方）
+  // 供給力・需要は送電端の万kW、予備率は連系線で均平化したあとの値。市区町村をエリアに割り当てて塗る（県境と違うところは主なものだけ）
+  const PAREA = {
+    北海道: { s: 506, d: 470, r: 7.7, c: [142.8, 43.4] }, 東北: { s: 1477, d: 1372, r: 7.7, c: [140.9, 39.3] }, 東京: { s: 6012, d: 5809, r: 3.5, c: [139.6, 35.9] },
+    中部: { s: 2616, d: 2415, r: 8.3, c: [137.4, 35.4] }, 北陸: { s: 527, d: 487, r: 8.3, c: [136.75, 36.75] }, 関西: { s: 3013, d: 2782, r: 8.3, c: [135.55, 34.75] },
+    中国: { s: 1149, d: 1039, r: 10.6, c: [132.6, 34.85] }, 四国: { s: 550, d: 480, r: 14.6, c: [133.4, 33.65] }, 九州: { s: 1827, d: 1652, r: 10.6, c: [130.9, 32.6] }, 沖縄: { s: 203, d: 182, r: 12.0, c: [127.95, 26.4] },
+  };
+  const PREF_AREA = ['', '北海道', '東北', '東北', '東北', '東北', '東北', '東北', '東京', '東京', '東京', '東京', '東京', '東京', '東京', '東北', '北陸', '北陸', '北陸', '東京', '中部',
+    '中部', '中部', '中部', '中部', '関西', '関西', '関西', '関西', '関西', '関西', '中国', '中国', '中国', '中国', '中国', '四国', '四国', '四国', '四国', '九州', '九州', '九州', '九州', '九州', '九州', '九州', '沖縄'];
+  // 県と違うエリアの市町村: 静岡の富士川より東は東京、福井の嶺南（敦賀を除く）と三重の南牟婁・熊野は関西
+  const AREA_EXC = { 東京: ['22203', '22205', '22206', '22207', '22208', '22210', '22215', '22219', '22220', '22222', '22225', '22301', '22302', '22304', '22305', '22306', '22325', '22341', '22342', '22344'],
+    関西: ['18204', '18442', '18481', '18483', '18501', '24212', '24561', '24562'] };
+  const NPP_NET = 0.96 * 0.974; // 発電端→送電端（所内率4%の目安）と計画外停止率2.6%（OCCTOと同じ）
+  function pareaRows() {
+    const add = {};
+    if (nppRestart && nppData) for (const p of nppData) if (p.s !== 'run' && !p.c) add[p.a] = (add[p.a] || 0) + p.mw / 10 * NPP_NET;
+    return Object.entries(PAREA).map(([a, v]) => { const x = add[a] || 0; return { a, ...v, x, r0: v.r, r: v.r + 100 * x / v.d }; });
+  }
+  const rColor = (r) => r < 3 ? '#ef4444' : r < 5 ? '#f97316' : r < 8 ? '#facc15' : r < 12 ? '#86efac' : '#22c55e';
+  let pareaLoaded = false;
+  function ensurePArea(on) {
+    if (on) loadNpp();
+    if (on && !pareaLoaded) {
+      map.addSource('parea-lb', { type: 'geojson', data: { type: 'FeatureCollection', features: [] },
+        attribution: '電力の余裕：電力広域的運営推進機関「電力需給検証報告書」（2026年5月）をもとに作成・再稼働の場合は独自試算' });
+      map.addLayer({ id: 'parea-fill', type: 'fill', source: 'muni', 'source-layer': 'muni', paint: { 'fill-color': '#000', 'fill-opacity': 0.5 } }, 'muni-hover');
+      map.addLayer({ id: 'parea-label', type: 'symbol', source: 'parea-lb',
+        layout: { 'text-field': ['get', 't'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 11, 8, 15], 'text-allow-overlap': true },
+        paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.6 } });
+      pareaLoaded = true;
+    }
+    if (!pareaLoaded) return;
+    const rows = pareaRows();
+    const byArea = Object.fromEntries(rows.map((r) => [r.a, rColor(r.r)]));
+    const exc = [];
+    for (const [a, codes] of Object.entries(AREA_EXC)) exc.push(['in', ['get', 'code'], ['literal', codes]], byArea[a]);
+    const pref = ['match', ['to-number', ['slice', ['to-string', ['get', 'code']], 0, 2]]];
+    PREF_AREA.forEach((a, i) => { if (a) pref.push(i, byArea[a]); });
+    pref.push('rgba(0,0,0,0)');
+    map.setPaintProperty('parea-fill', 'fill-color', ['case', ...exc, pref]);
+    map.getSource('parea-lb').setData({ type: 'FeatureCollection', features: rows.map((r) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: r.c },
+      properties: { t: `${r.a}\n予備率 ${r.r0.toFixed(1)}%${r.x ? ` → ${r.r.toFixed(1)}%` : ''}` } })) });
+    for (const id of ['parea-fill', 'parea-label']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    if (on) map.moveLayer('parea-label');
+  }
+  function pareaLegend() {
+    const sw = (c) => `<i style="background:${c};border-radius:2px"></i>`;
+    const rows = pareaRows();
+    const f0 = (x) => Math.round(x).toLocaleString('ja-JP');
+    return `<span class="k">${sw('#ef4444')}3%未満</span><span class="k">${sw('#f97316')}3〜5%</span><span class="k">${sw('#facc15')}5〜8%</span><span class="k">${sw('#86efac')}8〜12%</span><span class="k">${sw('#22c55e')}12%以上</span>` +
+      '<div>2026年夏（8月前半）の夕方、太陽光が減って一番きつい時間の「供給予備率」（需要に対する供給力の余裕）。3%を下回ると需給ひっ迫のおそれ。近くのエリアどうしは連系線で融通するので同じ値になります（電力広域的運営推進機関の見通し）。市区町村をエリアに割り当てた塗り分けは目安です。</div>' +
+      `<button type="button" class="npp-btn" aria-pressed="${nppRestart}">止まっている原発が再稼働したら</button>` +
+      (nppRestart ? '<div>止まっている既設の原発（建設中を除く）がすべて動いた場合、その出力を各エリアの供給力に足した独自試算です。エリア間の融通はし直していません。</div>' : '') +
+      `<table class="npp-t"><tr><th>エリア</th><th>供給力</th><th>需要</th><th>予備率</th>${nppRestart ? '<th>再稼働</th>' : ''}</tr>` +
+      rows.map((r) => `<tr><td>${r.a}</td><td>${f0(r.s)}${r.x ? `+${f0(r.x)}` : ""}</td><td>${f0(r.d)}</td><td>${r.r0.toFixed(1)}%</td>${nppRestart ? `<td>${r.x ? r.r.toFixed(1) + '%' : '—'}</td>` : ''}</tr>`).join('') +
+      '</table><div>単位は万kW（送電端）。</div>';
+  }
   const ptsLoaded = new Set();
   function ensurePts() {
     for (const [k, o] of Object.entries(PTS)) {
+      if (o.custom) { ensurePArea(state.infra.includes(k)); continue; }
       const on = state.infra.includes(k);
       const on2 = o.with ? state.infra.includes(o.with) : on;
       if (on2 && !ptsLoaded.has(k)) {
