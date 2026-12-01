@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 27;
+  const DATA_V = 28;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -380,7 +380,7 @@
     const f1 = (x) => x.toFixed(1);
     const run = nppData.filter((p) => p.s === 'run'), stop = nppData.filter((p) => p.s !== 'run' && !p.c), cons = nppData.filter((p) => p.c);
     const twh = (g) => Math.round(g * 8760 * 0.8 / 100); // 億kWh
-    h += `<div>円の大きさは出力。廃炉が決まった24基は含みません。2026年11月時点の目安です。</div>` +
+    h += `<div>円の大きさは出力。廃炉が決まった24基は含みません。国・各社の発表と報道をもとに手作業でまとめた2026年11月時点の目安で、正確性は保証しません。最新の状況は各電力会社・原子力規制委員会の発表を確認してください。</div>` +
       `<div>稼働中 <b>${run.length}基 ${f1(gw(run))}GW</b>・止まっている既設 <b>${stop.length}基 ${f1(gw(stop))}GW</b>・建設中 ${cons.length}基 ${f1(gw(cons))}GW</div>` +
       `<button type="button" class="npp-btn" aria-pressed="${nppRestart}">再稼働したら</button>`;
     if (nppRestart) {
@@ -390,7 +390,7 @@
       }).join('');
       const g0 = gw(run), g1 = gw(stop);
       h += `<div>止まっている既設の${stop.length}基がすべて動くと、原発は <b>${f1(g0)}GW → ${f1(g0 + g1)}GW</b>。` +
-        `年間の発電量は稼働率80%で 約${twh(g0).toLocaleString('ja-JP')}億kWh → 約${twh(g0 + g1).toLocaleString('ja-JP')}億kWh（日本の年間発電量 約1兆kWh の ${Math.round(twh(g0) / 100)}% → ${Math.round(twh(g0 + g1) / 100)}%）。独自試算です。</div>` +
+        `年間の発電量は稼働率80%で 約${twh(g0).toLocaleString('ja-JP')}億kWh → 約${twh(g0 + g1).toLocaleString('ja-JP')}億kWh（日本の年間発電量 約1兆kWh の ${Math.round(twh(g0) / 100)}% → ${Math.round(twh(g0 + g1) / 100)}%）。仮定を置いた独自試算で、国や電力会社の見通しではありません。</div>` +
         `<table class="npp-t"><tr><th>エリア</th><th>稼働中GW</th><th>再稼働</th><th>合計</th></tr>${rows}</table>`;
     }
     return h;
@@ -615,7 +615,7 @@
     },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: ATTR }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: [ATTR, '<a href="about.html">出典・利用条件の一覧</a>'] }), 'bottom-right');
 
   function addHazards() {
     for (const h of HAZARDS) {
@@ -1182,7 +1182,7 @@
         '使い道の決まっていない空き家の割合はマウスを乗せると出ます。人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '') +
       (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
       (state.metric === 'er' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近い救急告示病院（2020年）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。離島は海をまたいだ直線距離です。</div>' : '') +
-      (state.metric === 'kids' ? '<div class="note">独自の目安です。保育（入れなかった子の割合・定員）、近さ（小学校・小児科）、医療費助成、選ばれているか（子どもの増減・出生率）の4つを、全国の順位（医療費は対象年齢などの点数）で0〜100点にして平均しました。マウスを乗せると内訳が出ます。家賃・治安・教育の質などは入っていません。</div>' : '') +
+      (state.metric === 'kids' ? '<div class="note">独自試算の目安で、国や自治体の公式の評価ではありません。保育（入れなかった子の割合・定員）、近さ（小学校・小児科）、医療費助成、選ばれているか（子どもの増減・出生率）の4つを、全国の順位（医療費は対象年齢などの点数）で0〜100点にして平均しました。マウスを乗せると内訳が出ます。家賃・治安・教育の質などは入っていません。</div>' : '') +
       (state.metric === 'k_hoiku' ? '<div class="note">2026年4月1日時点。待機児童に、育児休業中・特定の園だけ希望・求職活動を休んでいる人（いわゆる隠れ待機児童）を足して、申込者数で割ったもの。濃い青は0人の町です。政令市の区は市全体の値。</div>' : '') +
       (state.metric === 'k_near' ? '<div class="note">子ども（1kmメッシュ、2025年の推計）が住んでいる場所から一番近い小学校（2023年）と、小児科のある病院・診療所（2020年）までの直線距離の平均。道のりではありません。</div>' : '') +
       (state.metric === 'k_iryo' ? '<div class="note">2025年4月1日時点。「○歳」はその年齢の年度末まで（就学前は6歳）。所得制限や自己負担があるかはマウスを乗せると出ます。政令市の区は市全体の値。</div>' : '') +
