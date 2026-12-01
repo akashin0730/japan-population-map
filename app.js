@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p' };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v' };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,8 +34,36 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 23;
+  const DATA_V = 25;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
+  // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
+  // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
+  const BUILD_USES = [
+    { id: 'home', k: 'u', name: '住宅', full: '住宅（居住専用・準住宅・居住産業併用）', stops: [0, 150, 250, 350, 450, 550, 700, 1000] },
+    { id: 'all', k: 'u', name: 'すべての建物', full: 'すべての建物', stops: [0, 300, 500, 700, 900, 1300, 2000, 3000] },
+    { id: 'factory', k: 'u', name: '工場（製造業）', full: '製造業の建物（工場など）', stops: [0, 5, 20, 50, 100, 200, 400, 1000] },
+    { id: 'logi', k: 'u', name: '物流・倉庫（運輸業）', full: '運輸業の建物（物流倉庫など）', stops: [0, 1, 10, 30, 100, 200, 500, 1000] },
+    { id: 'shop', k: 'u', name: 'お店（卸売・小売業）', full: '卸売・小売業の建物（お店など）', stops: [0, 5, 15, 30, 50, 80, 150, 300] },
+    { id: 'it', k: 'u', name: '情報通信（データセンターなど）', full: '情報通信業の建物（データセンターなど）', stops: [0, 0.5, 2, 5, 10, 30, 100, 300] },
+    { id: 'hotel', k: 'u', name: 'ホテル・飲食', full: '宿泊・飲食サービス業の建物', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'care', k: 'u', name: '病院・介護（医療・福祉）', full: '医療・福祉の建物', stops: [0, 5, 10, 20, 30, 50, 80, 150] },
+    { id: 'edu', k: 'u', name: '学校・塾（教育）', full: '教育・学習支援業の建物（学校など）', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'svc', k: 'u', name: 'その他のサービス業', full: 'その他のサービス業の建物', stops: [0, 5, 10, 20, 30, 50, 100, 200] },
+    { id: 'estate', k: 'u', name: '不動産業', full: '不動産業の建物（貸しビルなど）', stops: [0, 0.5, 1, 2, 5, 10, 20, 50] },
+    { id: 'fin', k: 'u', name: '金融・保険業', full: '金融・保険業の建物', stops: [0, 0.5, 1, 2, 5, 10, 20, 50] },
+    { id: 'gov', k: 'u', name: '役所など（公務）', full: '公務の建物（役所など）', stops: [0, 2, 5, 10, 20, 50, 100, 300] },
+    { id: 'util', k: 'u', name: '電気・ガス・水道', full: '電気・ガス・熱供給・水道業の建物', stops: [0, 0.5, 1, 3, 5, 10, 30, 100] },
+    { id: 'agri', k: 'u', name: '農林水産業', full: '農林水産業の建物（畜舎・作業所など）', stops: [0, 1, 5, 10, 20, 50, 100, 300] },
+    { id: 'constr', k: 'u', name: '建設業・鉱業', full: '鉱業・採石業・建設業の建物', stops: [0, 1, 3, 5, 10, 20, 50, 100] },
+    { id: 'misc', k: 'u', name: 'ほかに分類されない', full: 'ほかに分類されない建物', stops: [0, 2, 5, 10, 20, 30, 50, 100] },
+    { id: 'wood', k: 's', name: '木造', full: '木造の建物', stops: [0, 150, 250, 300, 350, 450, 550, 800] },
+    { id: 'steel', k: 's', name: '鉄骨造', full: '鉄骨造の建物', stops: [0, 50, 100, 200, 300, 500, 800, 1500] },
+    { id: 'rc', k: 's', name: '鉄筋コンクリート造', full: '鉄筋コンクリート造の建物', stops: [0, 5, 20, 50, 100, 200, 400, 800] },
+    { id: 'src', k: 's', name: '鉄骨鉄筋コンクリート造', full: '鉄骨鉄筋コンクリート造の建物', stops: [0, 0.5, 2, 5, 10, 30, 60, 150] },
+    { id: 'cb', k: 's', name: 'コンクリートブロック造', full: 'コンクリートブロック造の建物', stops: [0, 0.1, 0.5, 1, 2, 5, 10, 30] },
+    { id: 'ostr', k: 's', name: 'その他の構造', full: 'その他の構造の建物', stops: [0, 1, 3, 5, 10, 20, 50, 100] },
+  ];
+  const buildUse = () => BUILD_USES.find((x) => x.id === state.cuse) || BUILD_USES[0];
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -477,6 +505,12 @@
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
     if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'foreign', 'migr', 'er', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (p[2] && p[2].startsWith('build')) {
+      const [, u, m] = p[2].split('.');
+      state.metric = 'build';
+      if (BUILD_USES.some((x) => x.id === u)) state.cuse = u;
+      if (m === 'c' || m === 'v') state.cmode = m;
+    }
     if (p[9] && p[9].includes('w')) state.metric = 'blank';
     if (YEARS.includes(b)) state.base = b;
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
@@ -496,7 +530,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」を加工して作成';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」を加工して作成';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -657,6 +691,25 @@
     },
   };
 
+  const BUILD_COLORS = ['#1f2937', '#312e81', '#4338ca', '#6d28d9', '#a21caf', '#db2777', '#f97316', '#fde047'];
+  const BUILD_CHANGE = {
+    stops: [-99, -60, -30, -10, 10, 30, 60, 100],
+    colors: ['#7f1d1d', '#dc2626', '#fb923c', '#e5e7eb', '#93c5fd', '#3b82f6', '#1d4ed8', '#1e3a8a'],
+    fmt: (v) => (v > 0 ? '+' : '') + v + '%',
+  };
+  const fmtM2 = (v) => v >= 10000 ? (v / 10000).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万㎡' : Math.round(v).toLocaleString('ja-JP') + '㎡';
+  function scale() {
+    if (!isBuild()) return SCALES[state.metric];
+    if (state.cmode === 'c') return BUILD_CHANGE;
+    return { stops: buildUse().stops, colors: BUILD_COLORS, fmt: (v) => v.toLocaleString('ja-JP') + '㎡' };
+  }
+  function buildTitle() {
+    const u = buildUse(), cons = consNow();
+    return state.cmode === 'c'
+      ? `${u.full}の着工床面積の増減（${cons ? cons.base : '2015〜2017年'} → ${cons ? cons.avg : '2023〜2025年'}）`
+      : `${u.full}の着工床面積（人口千人あたり・1年、${cons ? cons.avg : '2023〜2025年'}の平均）`;
+  }
+
   // ---- 住宅の建築時期（総務省「令和5年住宅・土地統計調査」）: 市・区と人口1万5千人以上の町村のみ
   const HOUSE_PERIODS = ['〜1970', '71〜80', '81〜90', '91〜2000', '01〜10', '11〜20', '21〜'];
   let housing = null, housingMatch = null;
@@ -684,7 +737,31 @@
   });
   const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', ...KIDS_KEYS];
   const isStat = () => STAT_KEYS.includes(state.metric);
-  const fixedYear = () => isOld() || isStat();
+  const consData = {}, consLoading = {}, consCache = {};
+  const consNow = () => consData[state.cuse];
+  const isBuild = () => state.metric === 'build';
+  function consExpr() {
+    const cons = consNow(), g = state.cuse;
+    if (!cons) {
+      if (!consLoading[g]) {
+        consLoading[g] = true;
+        fetch(`data/construction/${g}.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { consData[g] = d; render(); });
+      }
+      return -9999;
+    }
+    const k = state.cuse + state.cmode;
+    if (!consCache[k]) {
+      const e = ['match', ['get', 'code']];
+      for (const [c, o] of Object.entries(cons.muni)) {
+        const v = o[state.cmode];
+        if (v != null) e.push(c, state.cmode === 'v' ? v * 1000 : v);
+      }
+      e.push(-9999);
+      consCache[k] = e;
+    }
+    return consCache[k];
+  }
+  const fixedYear = () => isOld() || isStat() || isBuild();
   // 指標「白地図」: 色分けを出さず、国土地理院の白地図だけにする
   const isBlank = () => state.metric === 'blank';
 
@@ -746,7 +823,7 @@
     }
     return estCache[i];
   }
-  const muniOnly = () => isFiscal() || isRisk() || isOld() || isStat() || isBlank();
+  const muniOnly = () => isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
   const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
@@ -755,6 +832,7 @@
     if (isFiscal()) return fiscalExpr();
     if (isOld()) return housingMatch || -9999;
     if (isStat()) return statMatch[state.metric] || -9999;
+    if (isBuild()) return consExpr();
     if (isRisk()) return riskExpr();
     if (isBlank()) return -9999;
     const y = state.year, p = ['coalesce', ['get', 'p' + y], -1];
@@ -768,7 +846,7 @@
 
   function colorExpr(layer) {
     if (isBlank()) return '#000000';
-    const s = SCALES[state.metric];
+    const s = scale();
     const e = ['step', valueExpr(layer), s.colors[0]];
     for (let i = 1; i < s.stops.length; i++) e.push(s.stops[i], s.colors[i]);
     return ['case', ['<=', valueExpr(layer), -9999], '#334155', e];
@@ -938,6 +1016,9 @@
     $('baseRow').hidden = state.metric !== 'change';
     $('kidsRow').hidden = !isKids();
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
+    $('buildRow').hidden = !isBuild();
+    $('cuse').value = state.cuse;
+    for (const b of $('cmode').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.cmode));
     $('yearBox').hidden = fixedYear() || isBlank();
     $('bldg').setAttribute('aria-pressed', String(state.bldg));
     $('age').setAttribute('aria-pressed', String(state.age));
@@ -969,6 +1050,19 @@
   }
   yearIn.addEventListener('input', () => setYear(+yearIn.value));
   baseSel.addEventListener('change', () => { state.base = +baseSel.value; render(); });
+  for (const [k, label] of [['u', '用途'], ['s', '構造']]) {
+    const og = document.createElement('optgroup');
+    og.label = label;
+    BUILD_USES.filter((u) => u.k === k).forEach((u) => og.appendChild(new Option(u.name, u.id)));
+    $('cuse').appendChild(og);
+  }
+  $('cuse').addEventListener('change', () => { state.cuse = $('cuse').value; hideTip(); render(); });
+  $('cmode').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    state.cmode = b.dataset.v;
+    syncUI(); hideTip(); render();
+  });
   for (const g of ['unit', 'metric']) {
     $(g).addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
@@ -1007,11 +1101,12 @@
 
   function drawLegend() {
     if (isBlank()) { $('legend').innerHTML = '<div class="note">色分けなし（背景：国土地理院の白地図・陰影起伏図・川）。災害・交通・建物などを重ねて見るときに使えます。</div>'; return; }
-    const s = SCALES[state.metric];
+    const s = scale();
     const title = state.metric === 'change' ? `増減率（${state.base}年比）`
-      : isFiscal() ? (fiscalEstIdx() >= 0 ? `財政力指数の目安（${state.year}年・独自試算）` : `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）`) : s.title;
+      : isFiscal() ? (fiscalEstIdx() >= 0 ? `財政力指数の目安（${state.year}年・独自試算）` : `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）`) : isBuild() ? buildTitle() : s.title;
     const bar = s.colors.map((c) => `<span style="background:${c}"></span>`).join('');
     const labs = [s.stops[1], s.stops[Math.floor(s.stops.length / 2)], s.stops[s.stops.length - 1]].map(s.fmt);
+    if (s === BUILD_CHANGE) labs[1] = '±10%';
     $('legend').innerHTML = `<div class="title">${title}</div><div class="bar">${bar}</div>` +
       (isRisk() ? '<div class="lab"><span>0点（低い）</span><span>4点</span><span>7点以上（高い）</span></div>'
         : `<div class="lab"><span>${labs[0]}未満</span><span>${labs[1]}</span><span>${labs[2]}以上</span></div>`) +
@@ -1031,8 +1126,19 @@
       (state.metric === 'k_mig' ? '<div class="note">住民基本台帳。2021年1月の0〜9歳の人数と、5年後の2026年1月の5〜14歳の人数を比べたもの。亡くなる子はごく少ないので、ほぼ子どもの引っ越しの差で、青いほど子育て世帯が移り住んでいます。外国人を含みます。</div>' : '') +
       (state.metric === 'k_tfr' ? '<div class="note">厚生労働省「人口動態保健所・市区町村別統計」の2018〜2022年の値（ベイズ推定値）。全国 1.33。</div>' : '') +
       (state.metric === 'migr' ? '<div class="note">2025年の1年間に、国内のほかの市区町村から引っ越してきた日本人から、出ていった日本人を引いた数を人口千人あたりにしたもの（‰）。青いほど人が移り住んでいる町です。人口の少ない町は数人の差で大きく振れます。</div>' : '') +
+      (isBuild() ? buildNote() : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
+  }
+
+  function buildNote() {
+    const u = buildUse(), cons = consNow(), n = cons && cons.nation;
+    const nat = n ? (state.cmode === 'c' ? `全国 ${n.c > 0 ? '+' : ''}${n.c}%` : `全国 ${Math.round(n.v * 1000).toLocaleString('ja-JP')}㎡`) : '';
+    return `<div class="note">${nat ? nat + '。' : ''}建築工事の届け出から集計した、その年に工事を始めた建物の床面積（新築・増築・改築）です。` +
+      (state.cmode === 'c' ? '10年前の3年平均と比べた増減です。着工の少ない町は1件で大きく振れます。10年前に着工がなかった町は灰色です。'
+        : '年ごとのばらつきをならすため3年の平均を、2025年の人口千人あたりにしています。大きな工場や倉庫が1つ建つだけで大きく振れます。') +
+      (u.k === 's' ? '構造は建物の骨組みの種類です。鉄筋コンクリート造・鉄骨鉄筋コンクリート造の住宅が多い町はマンションが多い目安になります。' : '') +
+      (u.id === 'it' ? 'データセンターは主に「情報通信業」に入りますが、不動産業など別の用途で届け出られたものは入りません。' : '') + '</div>';
   }
 
   // ---- national totals and sparkline
@@ -1107,6 +1213,17 @@
     }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>` +
       `<div class="d sp-lab"><span>${HOUSE_PERIODS[0]}</span><span>${HOUSE_PERIODS[3]}</span><span>${HOUSE_PERIODS[n - 1]}</span></div>`;
+  }
+
+  function buildBars(d) {
+    const W = 180, H = 40, n = d.length, bw = W / n, mx = Math.max(...d.map((v) => v || 0), 1);
+    const bars = d.map((v, i) => {
+      const h = ((v || 0) / mx) * (H - 2);
+      return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${i >= n - 3 ? '#f472b6' : '#a78bfa'}"/>`;
+    }).join('');
+    const ys = consNow().years;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>` +
+      `<div class="d sp-lab"><span>${ys[0]}</span><span>着工床面積の推移</span><span>${ys[ys.length - 1]}</span></div>`;
   }
 
   function fmtPop(v) {
@@ -1194,6 +1311,23 @@
       lines.push(`転入 ${o.i.toLocaleString('ja-JP')}人・転出 ${o.x.toLocaleString('ja-JP')}人（差 ${o.n > 0 ? '+' : ''}${o.n.toLocaleString('ja-JP')}人）`);
       if (pf != null) lines.push(`${p.pref} ${pf > 0 ? '+' : ''}${pf}‰`);
       return { main: `転入超過 ${o.v > 0 ? '+' : ''}${o.v}‰`, lines };
+    }
+    if (isBuild()) {
+      const cons = consNow(), o = cons && cons.muni[p.code];
+      if (!o) return { main: cons ? 'データなし' : '読み込み中…', lines: [] };
+      const u = buildUse(), ser = o.s, last = ser[ser.length - 1], ly = cons.years[cons.years.length - 1];
+      const lines = [];
+      if (o.w) lines.push('区割りが変わったため、市全体の値を人口で割り振った目安');
+      lines.push(`${ly}年 ${fmtM2(last || 0)}（${(o.n || 0).toLocaleString('ja-JP')}棟）`);
+      const v = o.v, c = o.c;
+      if (state.cmode === 'c') { if (v != null) lines.push(`人口千人あたり ${Math.round(v * 1000).toLocaleString('ja-JP')}㎡/年（${cons.avg}平均）`); }
+      else if (c != null) lines.push(`${cons.base}平均から ${c > 0 ? '+' : ''}${c}%`);
+      const pf = cons.pref[p.pref];
+      const nt = cons.nation, sg = (x) => (x > 0 ? '+' : '') + x;
+      if (pf) lines.push(state.cmode === 'c' ? `${p.pref} ${pf.c == null ? '—' : sg(pf.c) + '%'}／全国 ${sg(nt.c)}%`
+        : `${p.pref} ${Math.round(pf.v * 1000).toLocaleString('ja-JP')}㎡／全国 ${Math.round(nt.v * 1000).toLocaleString('ja-JP')}㎡`);
+      const main = state.cmode === 'c' ? (c == null ? '増減なし（10年前の着工なし）' : `${c > 0 ? '+' : ''}${c}%`) : `${Math.round((v || 0) * 1000).toLocaleString('ja-JP')}㎡／千人・年`;
+      return { main, lines, series: ser };
     }
     if (isRisk()) {
       const o = risk && risk.muni[p.code];
@@ -1395,10 +1529,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
@@ -1412,7 +1546,8 @@
     const c = map.getCenter();
     const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
-    const h = `#${state.year}/${state.unit}/${state.metric}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
+    const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : state.metric;
+    const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
       extra.map((x) => '/' + x).join('');
     history.replaceState(null, '', h);
   }

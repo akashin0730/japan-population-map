@@ -137,3 +137,6 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #ptsLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
 #ptsLegend .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 #ptsLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; }
+#buildRow { gap: 6px; flex-wrap: wrap; }
+#buildRow select { flex: 1 1 150px; min-width: 0; }
+#buildRow .seg { flex: 1 1 150px; }
