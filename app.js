@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 26;
+  const DATA_V = 27;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -558,7 +558,7 @@
       const [, u, m] = p[2].split('.');
       state.metric = 'build';
       if (BUILD_USES.some((x) => x.id === u)) state.cuse = u;
-      if (m === 'c' || m === 'v') state.cmode = m;
+      if (['v', 't', 'a', 'c'].includes(m)) state.cmode = m;
     }
     if (p[9] && p[9].includes('w')) state.metric = 'blank';
     if (YEARS.includes(b)) state.base = b;
@@ -747,16 +747,29 @@
     fmt: (v) => (v > 0 ? '+' : '') + v + '%',
   };
   const fmtM2 = (v) => v >= 10000 ? (v / 10000).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万㎡' : Math.round(v).toLocaleString('ja-JP') + '㎡';
+  const fmtNum = (x) => x >= 10000 ? (x / 10000).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万' : x.toLocaleString('ja-JP', { maximumFractionDigits: x < 10 ? 1 : 0 });
+  // 見方ごとの値の書き方: v 人口千人あたり, t 合計, a 面積あたり, c 10年の増減
+  const BUILD_MODES = {
+    v: (x) => `${fmtNum(Math.round(x * 1000))}㎡／千人・年`,
+    t: (x) => `${fmtM2(x)}／年`,
+    a: (x) => `${fmtNum(x)}㎡／km²・年`,
+    c: (x) => `${x > 0 ? '+' : ''}${x}%`,
+  };
   function scale() {
     if (!isBuild()) return SCALES[state.metric];
     if (state.cmode === 'c') return BUILD_CHANGE;
-    return { stops: buildUse().stops, colors: BUILD_COLORS, fmt: (v) => v.toLocaleString('ja-JP') + '㎡' };
+    if (state.cmode === 'v') return { stops: buildUse().stops, colors: BUILD_COLORS, fmt: (v) => v.toLocaleString('ja-JP') + '㎡' };
+    const cons = consNow(), stops = cons && cons.stops ? cons.stops[state.cmode] : [0, 1, 2, 3, 4, 5, 6, 7];
+    return { stops, colors: BUILD_COLORS, fmt: (v) => fmtNum(v) + (state.cmode === 'a' ? '㎡/km²' : '㎡') };
   }
   function buildTitle() {
-    const u = buildUse(), cons = consNow();
-    return state.cmode === 'c'
-      ? `${u.full}の着工床面積の増減（${cons ? cons.base : '2015〜2017年'} → ${cons ? cons.avg : '2023〜2025年'}）`
-      : `${u.full}の着工床面積（人口千人あたり・1年、${cons ? cons.avg : '2023〜2025年'}の平均）`;
+    const u = buildUse(), cons = consNow(), avg = cons ? cons.avg : '2023〜2025年';
+    return {
+      c: `${u.full}の着工床面積の増減（${cons ? cons.base : '2015〜2017年'} → ${avg}）`,
+      v: `${u.full}の着工床面積（人口千人あたり・1年、${avg}の平均）`,
+      t: `${u.full}の着工床面積の合計（1年、${avg}の平均）`,
+      a: `${u.full}の着工床面積（面積1km²あたり・1年、${avg}の平均）`,
+    }[state.cmode];
   }
 
   // ---- 住宅の建築時期（総務省「令和5年住宅・土地統計調査」）: 市・区と人口1万5千人以上の町村のみ
@@ -804,6 +817,7 @@
       for (const [c, o] of Object.entries(cons.muni)) {
         const v = o[state.cmode];
         if (v != null) e.push(c, state.cmode === 'v' ? v * 1000 : v);
+        else if (state.cmode !== 'c') e.push(c, 0);
       }
       e.push(-9999);
       consCache[k] = e;
@@ -1182,10 +1196,14 @@
 
   function buildNote() {
     const u = buildUse(), cons = consNow(), n = cons && cons.nation;
-    const nat = n ? (state.cmode === 'c' ? `全国 ${n.c > 0 ? '+' : ''}${n.c}%` : `全国 ${Math.round(n.v * 1000).toLocaleString('ja-JP')}㎡`) : '';
+    const nat = n && n[state.cmode] != null ? `全国 ${BUILD_MODES[state.cmode](n[state.cmode])}` : '';
     return `<div class="note">${nat ? nat + '。' : ''}建築工事の届け出から集計した、その年に工事を始めた建物の床面積（新築・増築・改築）です。` +
-      (state.cmode === 'c' ? '10年前の3年平均と比べた増減です。着工の少ない町は1件で大きく振れます。10年前に着工がなかった町は灰色です。'
-        : '年ごとのばらつきをならすため3年の平均を、2025年の人口千人あたりにしています。大きな工場や倉庫が1つ建つだけで大きく振れます。') +
+      ({
+        c: '10年前の3年平均と比べた増減です。着工の少ない町は1件で大きく振れます。10年前に着工がなかった町は灰色です。',
+        v: '年ごとのばらつきをならすため3年の平均を、2025年の人口千人あたりにしています。町の大きさをならして比べる見方で、人口の少ない町は大きな工場や倉庫が1つ建つだけで大きく振れます。',
+        t: '年ごとのばらつきをならした3年の平均です。大きな施設がどこに建っているかを見る見方で、大きな市ほど濃くなりやすくなります。',
+        a: '年ごとのばらつきをならした3年の平均を、市区町村の面積1km²あたりにしています。開発がどれだけ密集しているかを見る見方で、山林の多い町は薄くなります。',
+      })[state.cmode] +
       (u.k === 's' ? '構造は建物の骨組みの種類です。鉄筋コンクリート造・鉄骨鉄筋コンクリート造の住宅が多い町はマンションが多い目安になります。' : '') +
       (u.id === 'it' ? 'データセンターは主に「情報通信業」に入りますが、不動産業など別の用途で届け出られたものは入りません。' : '') + '</div>';
   }
@@ -1368,14 +1386,13 @@
       const lines = [];
       if (o.w) lines.push('区割りが変わったため、市全体の値を人口で割り振った目安');
       lines.push(`${ly}年 ${fmtM2(last || 0)}（${(o.n || 0).toLocaleString('ja-JP')}棟）`);
-      const v = o.v, c = o.c;
-      if (state.cmode === 'c') { if (v != null) lines.push(`人口千人あたり ${Math.round(v * 1000).toLocaleString('ja-JP')}㎡/年（${cons.avg}平均）`); }
-      else if (c != null) lines.push(`${cons.base}平均から ${c > 0 ? '+' : ''}${c}%`);
-      const pf = cons.pref[p.pref];
-      const nt = cons.nation, sg = (x) => (x > 0 ? '+' : '') + x;
-      if (pf) lines.push(state.cmode === 'c' ? `${p.pref} ${pf.c == null ? '—' : sg(pf.c) + '%'}／全国 ${sg(nt.c)}%`
-        : `${p.pref} ${Math.round(pf.v * 1000).toLocaleString('ja-JP')}㎡／全国 ${Math.round(nt.v * 1000).toLocaleString('ja-JP')}㎡`);
-      const main = state.cmode === 'c' ? (c == null ? '増減なし（10年前の着工なし）' : `${c > 0 ? '+' : ''}${c}%`) : `${Math.round((v || 0) * 1000).toLocaleString('ja-JP')}㎡／千人・年`;
+      const m = state.cmode, LBL = { v: '人口あたり', t: '合計', a: '面積あたり', c: '10年の増減' };
+      const val = (k) => (o[k] != null ? o[k] : k === 'c' ? null : 0);
+      lines.push(`${cons.avg}平均：` + ['t', 'v', 'a'].filter((k) => k !== m).map((k) => `${LBL[k]} ${BUILD_MODES[k](val(k))}`).join('、'));
+      if (m !== 'c' && o.c != null) lines.push(`${cons.base}平均から ${BUILD_MODES.c(o.c)}`);
+      const pf = cons.pref[p.pref], nt = cons.nation;
+      if (pf && m !== 't') lines.push(`${p.pref} ${pf[m] == null ? '—' : BUILD_MODES[m](pf[m])}／全国 ${BUILD_MODES[m](nt[m])}`);
+      const main = m === 'c' && o.c == null ? '増減なし（10年前の着工なし）' : BUILD_MODES[m](val(m));
       return { main, lines, series: ser };
     }
     if (isRisk()) {

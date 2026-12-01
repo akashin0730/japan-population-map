@@ -12,6 +12,7 @@
 地図の値:
   v = 直近3年（2023〜2025年）の平均着工床面積 ÷ 2025年の人口（㎡/人・年）
   c = 直近3年の平均 ÷ 10年前の3年（2015〜2017年）の平均 − 1（%）
+  t = 直近3年の平均着工床面積（㎡/年）、a = t ÷ 市区町村の面積（㎡/km²・年）
 2020年の行政区域（data/muni.json）に合わせる。区割りが変わった政令市（浜松市など）は
 市全体の値を2020年の人口で区に割り振る（w=1）。
 statInfId（年次 第7表-2）: 2015 000031872472, 2016 000031529570, 2017 000031670129, 2018 000031794404,
@@ -140,22 +141,28 @@ def main(src):
         pop = m.get('p2025') or m.get('p2020')
         o = {'s': {g: r[g] for g in GROUPS}, 'n': cnt[c]}
         if r.get('w'): o['w'] = 1
+        area = m.get('area') or 0
         for key, fn in (('v', lambda a: (avg(a, last3) / pop) if pop and avg(a, last3) is not None else None),
+                        ('t', lambda a: avg(a, last3)),
+                        ('a', lambda a: (avg(a, last3) / area) if area and avg(a, last3) is not None else None),
                         ('c', lambda a: (100 * (avg(a, last3) / avg(a, first3) - 1)) if avg(a, first3) and avg(a, last3) is not None else None)):
             o[key] = {}
             for g in GROUPS:
                 x = fn(r[g])
-                if x is not None: o[key][g] = round(x, 3 if key == 'v' else 0)
+                if x is not None: o[key][g] = round(x, 3 if key == 'v' else 1 if key == 'a' else 0)
         out['muni'][c] = o
     # 都道府県・全国（2020年の区域の合計）
     def agg(codes):
         pop = sum((muni[c].get('p2025') or 0) for c in codes)
-        v, ch = {}, {}
+        area = sum((muni[c].get('area') or 0) for c in codes)
+        v, ch, t, a = {}, {}, {}, {}
         for g in GROUPS:
             s = [sum(res[c][g][i] or 0 for c in codes) for i in range(len(years))]
             v[g] = round(avg(s, last3) / pop, 3)
+            t[g] = round(avg(s, last3))
+            a[g] = round(avg(s, last3) / area, 1)
             ch[g] = round(100 * (avg(s, last3) / avg(s, first3) - 1)) if avg(s, first3) else None
-        return {'v': v, 'c': ch}
+        return {'v': v, 'c': ch, 't': t, 'a': a}
     prefs = {}
     for c, m in muni.items(): prefs.setdefault(m['pref'], []).append(c)
     out['pref'] = {p: agg(cs) for p, cs in prefs.items()}
@@ -165,15 +172,29 @@ def main(src):
     os.makedirs('data/construction', exist_ok=True)
     for g in GROUPS:
         part = {k: out[k] for k in ('years', 'avg', 'base')}
-        part['nation'] = {'v': out['nation']['v'][g], 'c': out['nation']['c'][g]}
-        part['pref'] = {p: {'v': o['v'][g], 'c': o['c'][g]} for p, o in out['pref'].items()}
+        part['nation'] = {k: out['nation'][k][g] for k in 'vcta'}
+        part['pref'] = {p: {k: o[k][g] for k in 'vcta'} for p, o in out['pref'].items()}
         part['muni'] = {}
         for c, o in out['muni'].items():
             m = {'s': o['s'][g], 'n': o['n'].get(g, 0)}
             if g in o['v']: m['v'] = o['v'][g]
             if g in o['c']: m['c'] = o['c'][g]
+            if g in o['t']: m['t'] = o['t'][g]
+            if g in o['a']: m['a'] = o['a'][g]
             if o.get('w'): m['w'] = 1
             part['muni'][c] = m
+        # 合計・面積あたりの色の区切り: 着工のあった市区町村の分位を2桁に丸める
+        def nice(x):
+            if x <= 0: return 0
+            e = 10 ** (len(str(int(x))) - 2) if x >= 10 else 1
+            return round(x / e) * e if x >= 10 else round(x, 1)
+        part['stops'] = {}
+        for k in 'ta':
+            vs = sorted(m[k] for m in part['muni'].values() if m.get(k))
+            st = [0] + [nice(vs[int(len(vs) * q)]) for q in (0.2, 0.4, 0.6, 0.75, 0.87, 0.94, 0.98)]
+            for i in range(1, len(st)):
+                if st[i] <= st[i - 1]: st[i] = st[i - 1] * 1.5 or 0.1
+            part['stops'][k] = st
         json.dump(part, open(f'data/construction/{g}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     # 色の区切りの参考: 人口千人以上の市区町村の分位
     for g in GROUPS:
