@@ -17,6 +17,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
 
 ## ファイル
 - `index.html` / `style.css` / `app.js`：画面
+- `about.html`：出典・利用条件・注意事項（独自試算・手作業データ・時点）。データを足したらここの一覧にも追記する
 - `vendor/`：maplibre-gl 4.7.1, pmtiles 3.2.1
 - `tiles/muni.pmtiles`（23MB）：市区町村（2020年境界）
 - `tiles/mesh10.pmtiles`（3MB, z3–8）／`mesh1k.pmtiles`（72MB, z7–11）

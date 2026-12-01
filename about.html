@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>出典・注意事項｜地図重ね</title>
+<meta name="description" content="地図重ねで使っている公開データの出典・利用条件と、独自試算・時点・正確性についての注意事項。">
+<meta name="theme-color" content="#0f172a">
+<style>
+:root { --bg: #0b1220; --card: #0f172a; --text: #e2e8f0; --muted: #94a3b8; --line: rgba(148,163,184,.25); --link: #7dd3fc; --warn: #f59e0b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif; font-size: 14px; }
+main { max-width: 920px; margin: 0 auto; padding: 24px 16px 64px; }
+a { color: var(--link); }
+h1 { font-size: 22px; margin: 8px 0 4px; }
+h2 { font-size: 17px; margin: 32px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.back { font-size: 13px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #065f46; color: #d1fae5; border: 1px solid #10b981; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+.box.warn { border-color: rgba(245,158,11,.5); }
+.box p { margin: 6px 0; }
+ul { padding-left: 1.3em; margin: 6px 0; }
+li { margin: 4px 0; }
+.muted { color: var(--muted); font-size: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+.lic { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← 地図に戻る</a>
+  <h1>出典・注意事項</h1>
+  <p><span class="badge">公開データのみで作成</span></p>
+
+  <div class="box">
+    <p>「地図重ね」は、国・自治体などが一般に公開しているデータ（オープンデータ）と、公表資料・報道など公開されている情報をもとに手作業でまとめたデータだけで作った、個人による非公式の地図です。国・自治体・データ提供元が作ったものではなく、それらの機関がこのサイトの内容を保証するものでもありません。</p>
+    <p>個人情報や、非公開・会員限定のデータは使っていません。利用条件で商用利用が認められていないデータも使っていません。</p>
+  </div>
+
+  <h2>ご利用にあたっての注意</h2>
+  <div class="box warn">
+    <ul>
+      <li><b>正確性は保証しません。</b>元のデータの誤りや、加工・集計の誤り、データの時点からの変化がありえます。このサイトの情報を使って生じた損害について、作成者は責任を負いません。</li>
+      <li><b>データには時点があります。</b>各データの時点は下の一覧のとおりです。最新の状況は、それぞれの提供元の情報を確認してください。</li>
+      <li><b>災害の危険は、必ずお住まいの市町村のハザードマップで確認してください。</b>このサイトのハザードは国土交通省のハザードマップポータルサイトのデータをそのまま重ねたもので、表示されていない場所が安全という意味ではありません。</li>
+      <li>不動産の購入・投資・転居などの判断には、このサイトだけでなく公式の資料や専門家の意見を合わせて使ってください。</li>
+    </ul>
+  </div>
+
+  <h2>独自試算について</h2>
+  <p>次の項目は、公開データをもとにこのサイトが独自の考え方で計算した目安です。<b>国・自治体・事業者の公式の評価や予測ではありません。</b>計算方法は地図の「データについて」とリポジトリのスクリプトに書いています。</p>
+  <ul>
+    <li><b>子育て（子育てしやすさ）</b>：保育・近さ・医療費助成・子どもの増減と出生率から作った0〜100点。全国の中の相対的な順位で、自治体の子育て施策の良し悪しを評価するものではありません。家賃、治安、教育の質などは入っていません。</li>
+    <li><b>財政ピンチ度</b>：財政指標と人口の減り方を独自の基準で点数にしたもの。「破綻」や財政再生団体になるかを判定するものではありません。</li>
+    <li><b>2030年以降の財政力指数</b>：将来推計人口から仮定を置いて伸ばした目安で、公式の予測はありません。</li>
+    <li><b>2030年以降の空き家率</b>：将来推計人口と1世帯あたりの人数の見通しから「人が住む家の数」を出し、住宅は2018→2023年のペースで増え続けると仮定して計算した目安です。取り壊しや新築の減り方によって大きく変わります。</li>
+    <li><b>原発「再稼働したら」</b>：止まっている既設の原発がすべて動き、稼働率80%で発電した場合の仮の計算です。再稼働の見通しを示すものではなく、国や電力会社の見通しでもありません。</li>
+  </ul>
+
+  <h2>手作業でまとめたデータについて</h2>
+  <p>次のデータは、全国でそろった公開データがないため、国・自治体・事業者の発表や報道をもとに手作業でまとめています。<b>報道ベースの情報を含み、すべてを網羅しておらず、正確性は保証しません。</b>位置はおおよその目安です。</p>
+  <ul>
+    <li><b>原発の状態</b>（2026年11月時点）：資源エネルギー庁・原子力規制委員会・日本原子力産業協会・各電力会社の公表資料と報道をもとにしています。審査や再稼働の状況は変わることがあるため、最新の状況は原子力規制委員会・各電力会社の発表を確認してください。</li>
+    <li><b>計画・工事中の道路・鉄道</b>（2026年11月時点、19件）：各事業者・国・自治体の発表と報道。線は駅やインターチェンジを結んだ概略ルートで、実際の位置とは異なります。開業・開通時期は変わることがあります。</li>
+    <li><b>データセンター</b>（2026年11月時点、約300件）：<a href="https://japandatacenter.org" target="_blank" rel="noopener">Japan Data Center Watch</a> の公開施設台帳、<a href="https://www.jdcc.or.jp/dclist/" target="_blank" rel="noopener">日本データセンター協会</a>のデータセンター一覧、事業者・自治体の発表と報道。報道だけの構想も含みます。</li>
+    <li><b>半導体工場</b>（2026年時点、約60件）：各社の公開情報と報道。</li>
+  </ul>
+
+  <h2>出典と利用条件</h2>
+  <p>各データは、それぞれの利用条件に従って使っています。<b>このサイトの地図・数値は、以下のデータを加工して作成したものです</b>（集計・計算・座標の簡略化・色分けなど）。提供元が加工後の内容を保証するものではありません。</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>地図の項目</th><th>出典（提供元）</th><th>時点</th><th>利用条件</th></tr></thead>
+    <tbody>
+      <tr><td>人口（1995〜2020年）</td><td>総務省統計局「国勢調査」（e-Stat 地図で見る統計（統計GIS）・時系列データ）</td><td>1995〜2020年</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>人口（2025〜2070年）・高齢化率</td><td>国土交通省「国土数値情報（将来推計人口メッシュ、R6国政局推計）」（国立社会保障・人口問題研究所「日本の地域別将来推計人口（令和5年推計）」に準拠）</td><td>2024年公表</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>市区町村の境界</td><td>国土交通省「国土数値情報（行政区域）」</td><td>2020年</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>財政力・財政ピンチ度</td><td>総務省「地方公共団体の主要財政指標一覧」</td><td>平成22〜令和6年度</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>空き家率・旧耐震の割合</td><td>総務省統計局「令和5年住宅・土地統計調査」（e-Stat）</td><td>2023年10月</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>空き家率の将来（独自試算）</td><td>総務省統計局「平成30年・令和5年住宅・土地統計調査」（e-Stat）、総務省「住民基本台帳に基づく人口、人口動態及び世帯数」（2016年・2026年）、国立社会保障・人口問題研究所「日本の世帯数の将来推計（全国推計・2024年推計）」の公表値（平均世帯人員）、国土数値情報「将来推計人口メッシュ」を加工</td><td>2018年・2023年10月、推計は2030〜2050年</td><td class="lic">政府標準利用規約（第2.0版）、CC BY 4.0、社人研の公表値は出典を明記して引用</td></tr>
+      <tr><td>外国人・転入超過・子どもの増減</td><td>総務省「住民基本台帳に基づく人口、人口動態及び世帯数」</td><td>2021年・2026年1月1日、2025年の人口動態</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>建築着工</td><td>国土交通省「建築着工統計調査」（建築物着工統計、e-Stat）</td><td>2015〜2025年</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>子育て（保育）</td><td>こども家庭庁「保育所等関連状況取りまとめ」</td><td>2026年4月1日</td><td class="lic">公共データ利用規約（PDL1.0）</td></tr>
+      <tr><td>子育て（医療費）</td><td>こども家庭庁「こどもに係る医療費の助成についての調査」</td><td>2025年4月1日</td><td class="lic">公共データ利用規約（PDL1.0）</td></tr>
+      <tr><td>子育て（出生率）</td><td>厚生労働省「人口動態保健所・市区町村別統計」</td><td>2018〜2022年</td><td class="lic">政府標準利用規約（第2.0版）</td></tr>
+      <tr><td>病院・救急まで・小児科・介護施設・学校・閉校</td><td>国土交通省「国土数値情報（医療機関・福祉施設・学校）」</td><td>医療機関 2020年、福祉施設 2023年、学校 2021・2023年</td><td class="lic">CC BY 4.0（福祉施設は、利用条件で商用利用ができない和歌山県・岩手県・福岡県と堺市・豊中市・東大阪市・岡崎市・明石市の分を除外）</td></tr>
+      <tr><td>駅の乗降客数</td><td>国土交通省「国土数値情報（駅別乗降客数）」</td><td>2019・2024年度</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>鉄道・駅・高速道路</td><td>国土交通省「国土数値情報（鉄道・高速道路時系列）」</td><td>2024年（高速道路は現在供用中の区間のみ）</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>空港</td><td>国土交通省「国土数値情報（空港）」</td><td>2021年</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>ゴルフ場</td><td>国土交通省「国土数値情報（土地利用細分メッシュ）」、名前は国土地理院ベクトルタイル</td><td>2021年</td><td class="lic">CC BY 4.0／国土地理院コンテンツ利用規約</td></tr>
+      <tr><td>地価</td><td>国土交通省「国土数値情報（地価公示・都道府県地価調査）」</td><td>2026年1月1日・7月1日</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>ハザード（洪水・内水・高潮・津波・土砂災害・家屋倒壊）</td><td>国土交通省「ハザードマップポータルサイト」の重ねるハザードマップ オープンデータ（<a href="https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html" target="_blank" rel="noopener">利用規約</a>）</td><td>表示時点の配信データ</td><td class="lic">公共データ利用規約（PDL1.0）</td></tr>
+      <tr><td>白地図・陰影・川・地名・建物の形・橋・トンネル・ダム・港</td><td>国土地理院「地理院タイル」「地理院地図Vector」（<a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html" target="_blank" rel="noopener">利用規約</a>）</td><td>表示時点の配信データ</td><td class="lic">国土地理院コンテンツ利用規約（政府標準利用規約準拠）</td></tr>
+      <tr><td>建物ごとの築年</td><td>国土交通省「3D都市モデル（Project PLATEAU）」</td><td>2020〜2025年度整備分</td><td class="lic">PLATEAU の利用規約（CC BY 4.0 互換）</td></tr>
+      <tr><td>廃線跡・お店・道の駅・温泉・発電所・送電線・変電所・キャンプ場</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></td><td>2026年11月の取得時点</td><td class="lic">ODbL 1.0</td></tr>
+      <tr><td>原発・計画路線・データセンター・半導体工場</td><td>上の「手作業でまとめたデータについて」を参照（各データの出典は、地図上の点をクリックするかリポジトリのスクリプトに記載）</td><td>2026年11月時点</td><td class="lic">公表されている事実情報をもとに独自に作成</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">政府標準利用規約（第2.0版）と公共データ利用規約（PDL1.0）は、出典を示せば商用利用を含めて自由に使えるルールで、CC BY 4.0 と互換性があります。国土数値情報はデータごとに利用条件が違うため、商用利用ができるもの（CC BY 4.0 など）だけを使っています。</p>
+
+  <h2>このサイトのデータを使うとき</h2>
+  <ul>
+    <li>OpenStreetMap から作ったデータ（廃線跡・お店・道の駅・温泉・発電所・送電線・変電所・キャンプ場）は、OpenStreetMap のライセンスに従い <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a> で提供します。</li>
+    <li>そのほかのデータを使うときは、上の一覧の元の提供元の利用条件に従い、元の出典を表示してください。</li>
+    <li>作り方（スクリプト）は <a href="https://github.com/akashin0730/japan-population-map" target="_blank" rel="noopener">GitHub のリポジトリ</a>にあります。誤りに気づいたら、リポジトリの Issues でお知らせください。</li>
+  </ul>
+
+  <p class="muted" style="margin-top:32px">最終更新：2026年12月1日</p>
+  <a class="back" href="./">← 地図に戻る</a>
+</main>
+</body>
+</html>
