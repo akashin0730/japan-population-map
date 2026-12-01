@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>地図重ね</title>
-<meta name="description" content="国勢調査（1995〜2020年）と将来推計（2025〜2070年）を、市区町村と1kmメッシュで地図に重ねて見られるマップ。">
+<title>地図重ね｜公開データのみで作った日本の重ね地図</title>
+<meta name="description" content="国や自治体などが公開しているオープンデータだけで作った、人口・災害・財政・交通・建物などを重ねて見られる日本地図。国勢調査（1995〜2020年）と将来推計（2025〜2070年）を市区町村と1kmメッシュで表示。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://akashin0730.github.io/japan-population-map/">
-<meta property="og:title" content="地図重ね">
+<meta property="og:title" content="地図重ね｜公開データのみで作った日本の重ね地図">
 <meta property="og:description" content="あなたの街は2050年に何人？国勢調査と将来推計を市区町村・メッシュ単位で地図化。">
 <meta property="og:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="地図重ね">
+<meta name="twitter:title" content="地図重ね｜公開データのみで作った日本の重ね地図">
 <meta name="twitter:description" content="あなたの街は2050年に何人？国勢調査と将来推計を市区町村・メッシュ単位で地図化。">
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -26,8 +26,12 @@
 
 <section id="panel" aria-label="操作パネル">
   <header>
-    <h1>地図重ね</h1>
-    <p class="sub">人口・災害・財政・交通・建物を重ねて見る日本地図</p>
+    <div class="title-row">
+      <h1>地図重ね</h1>
+      <span class="badge" title="国・自治体などが一般に公開しているデータだけで作っています">公開データのみで作成</span>
+      <a class="src-link" href="about.html">出典・注意事項</a>
+    </div>
+    <p class="sub">人口・災害・財政・交通・建物を、公開データだけで重ねて見る日本地図（個人が作った非公式のサイトです）</p>
   </header>
 
   <div class="row">
@@ -163,6 +167,7 @@
 
   <details class="about">
     <summary>データについて</summary>
+    <p class="about-top">このサイトは、国・自治体などが一般に公開しているデータ（オープンデータ）と、公開情報をもとに手作業でまとめたデータだけで作った非公式の地図です。正確さや最新であることは保証しません。「子育て」「財政ピンチ度」「2030年以降の財政力」「原発の再稼働したら」は独自試算で、国や自治体の公式の評価・予測ではありません。出典と利用条件の一覧は<a href="about.html">出典・注意事項</a>のページにあります。</p>
     <p>1995〜2020年は国勢調査（総務省）、2025〜2070年は国土数値情報「将来推計人口メッシュ（R6国政局推計）」（国土交通省、社人研「日本の地域別将来推計人口（令和5年推計）」準拠）です。</p>
     <p>市区町村は2020年の区域です。2020年は国勢調査の公表値、それ以外の年は500mメッシュを2020年の市区町村に割り当てて求めた増減率を当てはめた値なので、合併前の年とも同じ区域で比べられます。</p>
     <p>高齢化率は2020年以降のみです。</p>
@@ -201,6 +206,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

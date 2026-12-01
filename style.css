@@ -145,3 +145,10 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #buildRow { gap: 6px; flex-wrap: wrap; }
 #buildRow select { flex: 1 1 150px; min-width: 0; }
 #buildRow .seg { flex: 1 1 100%; }
+
+.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #065f46; color: #d1fae5; border: 1px solid #10b981; white-space: nowrap; }
+.src-link { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.src-link:hover, .about a, .maplibregl-ctrl-attrib a { color: #7dd3fc; }
+.about-top { color: var(--text); }
+@media (max-width: 640px) { .badge { font-size: 10px; padding: 1px 6px; } }
