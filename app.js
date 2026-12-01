@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 22;
+  const DATA_V = 23;
   let trLoaded = { rail: false, road: false, plan: false };
 
   function ensureTransport() {
@@ -321,6 +321,14 @@
     subst: { g: 'none', name: '変電所', src: 'substations', attr: '', minzoom: 6, with: 'grid',
       paint: { 'circle-radius': rz(1.8, 5), 'circle-color': '#0b1220', 'circle-stroke-color': '#f59e0b', 'circle-stroke-width': 1.6 }, label: 12,
       tip: (p) => `<div class="n">${p.n || '変電所'}</div><div class="d">変電所${p.v ? `（${p.v}kV）` : ''}</div>` + (p.o ? `<div class="d">${p.o}</div>` : '') + '<div class="d">出典：© OpenStreetMap contributors</div>' },
+    npp: { g: 'ind', name: '原発', chip: '#f43f5e', src: 'nuclear', attr: '原発の状態：資源エネルギー庁・原子力規制委員会・日本原子力産業協会・各社の公開情報をもとに作成', minzoom: 0,
+      paint: { 'circle-radius': rz(['interpolate', ['linear'], ['get', 'mw'], 500, 3.2, 1400, 5.5], ['interpolate', ['linear'], ['get', 'mw'], 500, 9, 1400, 15]),
+        'circle-color': ['case', ['has', 'c'], 'rgba(0,0,0,0)', ['==', ['get', 's'], 'run'], '#f43f5e', ['==', ['get', 's'], 'ok'], '#fb923c', ['==', ['get', 's'], 'rv'], '#facc15', '#64748b'],
+        'circle-stroke-color': ['case', ['has', 'c'], ['match', ['get', 's'], 'rv', '#facc15', '#64748b'], '#0b1220'], 'circle-stroke-width': ['case', ['has', 'c'], 2.2, 1] }, label: 7,
+      legend: () => nppLegend(),
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}・${p.t}</div><div class="v sm">${(p.mw / 1000).toFixed(2)}GW（${p.mw.toLocaleString('ja-JP')}MW）</div>` +
+        `<div class="d">${NPP_S[p.s]}${p.c ? '・建設中' : ''}</div>` + (p.m ? `<div class="d">${p.m}</div>` : '') +
+        `<div class="d">${p.ad}・${p.a}エリア</div><div class="d">2026年11月時点の目安。資源エネルギー庁・原子力規制委員会・日本原子力産業協会などの公開情報から</div>` },
     semi: { g: 'ind', name: '半導体工場', chip: '#22d3ee', src: 'semis', attr: '半導体工場：各社の公開情報・報道をもとに作成', minzoom: 0,
       paint: { 'circle-radius': rz(4, 9),
         'circle-color': ['case', ['==', ['get', 's'], 'pl'], 'rgba(34,211,238,0.08)', ['==', ['get', 's'], 'x'], 'rgba(100,116,139,0.3)', ['==', ['get', 's'], 'uc'], '#fde047', ['==', ['get', 'k'], 'w'], '#a78bfa', '#22d3ee'],
@@ -328,6 +336,47 @@
       legend: '<span class="k"><i style="background:#22d3ee"></i>半導体工場</span><span class="k"><i style="background:#a78bfa"></i>ウエハ・材料</span><span class="k"><i style="background:#fde047"></i>新設・増設の建設中</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #22d3ee"></i>計画</span><span class="k"><i style="background:#64748b"></i>中止・撤退</span><div>主な半導体工場（前工程）とウエハ工場、新設・増設中の工場、約60件を各社の公開情報・報道から手作業でまとめた2026年時点の目安。後工程や小さな工場、製造装置・材料の工場の多くは含みません。位置は市町村くらいの目安。物流倉庫やほかの工場の新設は、商用で使える全国のデータが見つからないため載せていません。</div>',
       tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}（位置は市町村くらいの目安）</div><div class="d">${{ op: '稼働中', uc: '建設・立ち上げ中', pl: '計画', x: '中止・撤退' }[p.s]}${p.x ? `・${p.x}` : ''}</div><div class="d">各社の公開情報・報道から</div>` },
   };
+  // ---- 原発: 状態ごとの合計と「再稼働したら」（止まっている既設の炉をすべて動かした場合の独自試算、稼働率80%）
+  const NPP_S = { run: '再稼働済み（稼働中）', ok: '審査に合格・まだ動いていない', rv: '審査中', na: '審査の申請をしていない' };
+  const NPP_AREAS = ['北海道', '東北', '東京', '中部', '北陸', '関西', '中国', '四国', '九州'];
+  let nppData = null, nppRestart = false;
+  function nppLegend() {
+    const sw = (c, ring) => `<i style="background:${ring ? 'transparent' : c};${ring ? `box-shadow:0 0 0 2px ${c}` : ''}"></i>`;
+    let h = `<span class="k">${sw('#f43f5e')}稼働中</span><span class="k">${sw('#fb923c')}合格・未稼働</span><span class="k">${sw('#facc15')}審査中</span><span class="k">${sw('#64748b')}未申請</span><span class="k">${sw('#facc15', 1)}建設中</span>`;
+    if (!nppData) {
+      fetch(`data/nuclear.geojson?v=${DATA_V}`).then((r) => r.json()).then((j) => { nppData = j.features.map((f) => f.properties); ensurePts(); });
+      return h;
+    }
+    const gw = (a) => (a.reduce((t, p) => t + p.mw, 0) / 1000);
+    const f1 = (x) => x.toFixed(1);
+    const run = nppData.filter((p) => p.s === 'run'), stop = nppData.filter((p) => p.s !== 'run' && !p.c), cons = nppData.filter((p) => p.c);
+    const twh = (g) => Math.round(g * 8760 * 0.8 / 100); // 億kWh
+    h += `<div>円の大きさは出力。廃炉が決まった24基は含みません。2026年11月時点の目安です。</div>` +
+      `<div>稼働中 <b>${run.length}基 ${f1(gw(run))}GW</b>・止まっている既設 <b>${stop.length}基 ${f1(gw(stop))}GW</b>・建設中 ${cons.length}基 ${f1(gw(cons))}GW</div>` +
+      `<button type="button" class="npp-btn" aria-pressed="${nppRestart}">再稼働したら</button>`;
+    if (nppRestart) {
+      const rows = NPP_AREAS.map((a) => {
+        const r = gw(run.filter((p) => p.a === a)), x = gw(stop.filter((p) => p.a === a));
+        return r || x ? `<tr><td>${a}</td><td>${f1(r)}</td><td>+${f1(x)}</td><td>${f1(r + x)}</td></tr>` : '';
+      }).join('');
+      const g0 = gw(run), g1 = gw(stop);
+      h += `<div>止まっている既設の${stop.length}基がすべて動くと、原発は <b>${f1(g0)}GW → ${f1(g0 + g1)}GW</b>。` +
+        `年間の発電量は稼働率80%で 約${twh(g0).toLocaleString('ja-JP')}億kWh → 約${twh(g0 + g1).toLocaleString('ja-JP')}億kWh（日本の年間発電量 約1兆kWh の ${Math.round(twh(g0) / 100)}% → ${Math.round(twh(g0 + g1) / 100)}%）。独自試算です。</div>` +
+        `<table class="npp-t"><tr><th>エリア</th><th>稼働中GW</th><th>再稼働</th><th>合計</th></tr>${rows}</table>`;
+    }
+    return h;
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('.npp-btn')) return;
+    nppRestart = !nppRestart;
+    if (map.getLayer('npp-pt')) map.setPaintProperty('npp-pt', 'circle-color', nppRestart
+      ? ['case', ['has', 'c'], 'rgba(0,0,0,0)', ['==', ['get', 's'], 'run'], '#f43f5e', 'rgba(244,63,94,0.55)']
+      : PTS.npp.paint['circle-color']);
+    if (map.getLayer('npp-pt')) map.setPaintProperty('npp-pt', 'circle-stroke-color', nppRestart
+      ? ['case', ['has', 'c'], ['match', ['get', 's'], 'rv', '#facc15', '#64748b'], ['==', ['get', 's'], 'run'], '#0b1220', '#ffffff']
+      : PTS.npp.paint['circle-stroke-color']);
+    ensurePts();
+  });
   const ptsLoaded = new Set();
   function ensurePts() {
     for (const [k, o] of Object.entries(PTS)) {
@@ -363,7 +412,7 @@
     }
     const leg = Object.entries(PTS).filter(([k, o]) => state.infra.includes(k) && o.legend);
     $('ptsLegend').hidden = !leg.length;
-    $('ptsLegend').innerHTML = leg.map(([k, o]) => `<div class="pl"><b>${o.name}</b> ${o.legend}</div>`).join('');
+    $('ptsLegend').innerHTML = leg.map(([k, o]) => `<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`).join('');
   }
 
   // ---- インフラ: 橋・トンネル（国土地理院ベクトルタイルの道路・鉄道）、ダム・港（同 注記）、空港（国土数値情報 C28、商用可）
