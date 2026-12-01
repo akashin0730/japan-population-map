@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 30;
+  const DATA_V = 31;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -553,7 +553,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'foreign', 'migr', 'er', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
     if (p[2] && p[2].startsWith('build')) {
       const [, u, m] = p[2].split('.');
       state.metric = 'build';
@@ -689,6 +689,12 @@
       stops: [-99, -60, -50, -40, -30, -20, -10, 0, 10],
       colors: ['#3b0a0a', '#7f1d1d', '#b91c1c', '#ea580c', '#f59e0b', '#fde68a', '#e5e7eb', '#93c5fd', '#1e3a8a'],
       fmt: (v) => (v > 0 ? '+' : '') + v + '%',
+    },
+    solo: {
+      title: 'ひとり暮らしの高齢者（65歳以上の単独世帯）が世帯に占める割合',
+      stops: [0, 8, 10, 12, 14, 16, 18, 20, 25, 30],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d', '#3b0a0a'],
+      fmt: (v) => v + '%',
     },
     foreign: {
       title: '外国人住民の割合',
@@ -903,6 +909,29 @@
     }
     return workCache[i];
   }
+  // ---- 世帯数とひとり暮らし高齢者（2020年は国勢調査、2025〜2050年は独自試算。scripts/build_solo.py）
+  const isSolo = () => state.metric === 'solo';
+  let solo = null, soloLoading = false;
+  const soloCache = {};
+  const soloYear = () => Math.min(2050, Math.max(2020, state.year));
+  const soloIdx = () => (solo ? solo.years.indexOf(soloYear()) : -1);
+  function soloExpr() {
+    if (!solo) {
+      if (!soloLoading) {
+        soloLoading = true;
+        fetch(`data/solo.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { solo = d; syncUI(); render(); });
+      }
+      return -9999;
+    }
+    const i = soloIdx();
+    if (!soloCache[i]) {
+      const e = ['match', ['get', 'code']];
+      for (const [c, o] of Object.entries(solo.muni)) e.push(c, o.v[i]);
+      e.push(-9999);
+      soloCache[i] = e;
+    }
+    return soloCache[i];
+  }
   const fixedYear = () => isOld() || (isStat() && !isVac()) || isBuild();
   // 指標「白地図」: 色分けを出さず、国土地理院の白地図だけにする
   const isBlank = () => state.metric === 'blank';
@@ -965,7 +994,7 @@
     }
     return estCache[i];
   }
-  const muniOnly = () => isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
+  const muniOnly = () => isSolo() || isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
   const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
@@ -976,6 +1005,7 @@
     if (vacEst()) return vfutExpr();
     if (isSho()) return shoExpr();
     if (isWork()) return workExpr();
+    if (isSolo()) return soloExpr();
     if (isStat()) return statMatch[state.metric] || -9999;
     if (isBuild()) return consExpr();
     if (isRisk()) return riskExpr();
@@ -1153,7 +1183,7 @@
 
   function syncUI() {
     yearIn.value = state.year;
-    yearOut.textContent = isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
+    yearOut.textContent = isSolo() ? soloYear() : isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
     const fut = state.year >= FUTURE_FROM;
     kind.textContent = fut ? '推計' : '実績';
     kind.classList.toggle('future', fut);
@@ -1182,6 +1212,10 @@
       kind.textContent = '推計';
       kind.classList.toggle('future', true);
     }
+    if (isSolo()) {
+      kind.textContent = state.year > 2020 ? '独自試算' : '実績';
+      kind.classList.toggle('future', state.year > 2020);
+    }
     if (isVac()) {
       kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year >= 2030);
@@ -1203,6 +1237,7 @@
     if ((isFiscal() || isRisk()) && y < 2025) state.year = 2025;
     if (isVac()) state.year = Math.min(2050, Math.max(2025, state.year));
     if ((isSho() || isWork()) && state.year < 2030) state.year = 2050;
+    if (isSolo()) state.year = soloYear();
     if (fixedYear()) stop();
     syncUI();
     render();
@@ -1285,6 +1320,8 @@
         '人口戦略会議（2024年）は、2050年までに半分以下になる町を「消滅可能性自治体」と呼びました（赤から黒に近い色）。' +
         `${sho && state.year === 2050 ? `この計算では ${Object.values(sho.muni).filter((o) => o.y[shoIdx()] >= 50).length} 市区町村が当てはまります。` : ''}` +
         '同会議の公式の分類ではなく、公開データで計算し直した目安です。2025年以降は男女別の推計がないため、女性も20〜39歳全体と同じ割合で増減するとしています。</div>' : '') +
+      (isSolo() ? `<div class="note">${soloYear() > 2020 ? '独自試算の目安です。' : '2020年の国勢調査。'}全国 ${solo ? solo.nation.v[soloIdx()] : ''}%（${solo ? Math.round(solo.nation.e[soloIdx()] / 10000) : ''}万世帯）。` +
+        '2025年以降は、65歳以上の人口の推計に、社人研「日本の世帯数の将来推計（2024年推計）」の全国の独居の増え方をかけて計算しました。世帯数の見通しはマウスを乗せると出ます。2050年までです。</div>' : '') +
       (isWork() ? `<div class="note">2025年から${Math.max(state.year, 2030)}年までに、15〜64歳の人数がどれだけ増減するか。全国 ${work ? work.nation.c[workIdx()] : ''}%（15〜64歳の割合は ${work ? work.nation.s[0] + '%→' + work.nation.s[workIdx()] : ''}%）。` +
         '国土数値情報の将来推計人口メッシュ（社人研の推計がもと）を市区町村ごとに合計したもので、働いているかどうかではなく年齢で数えています。割合はマウスを乗せると出ます。</div>' : '') +
       (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
@@ -1432,6 +1469,17 @@
       const pf = housing.pref[p.pref];
       if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${housing.nation}%`);
       return { main: `1980年以前 ${h.o}%`, lines, periods: h.d };
+    }
+    if (isSolo()) {
+      const o = solo && solo.muni[p.code], i = soloIdx();
+      if (!o) return { main: 'データなし', lines: [] };
+      const y = solo.years[i], f = (n) => n.toLocaleString('ja-JP');
+      const ch = Math.round(100 * (o.h[i] / o.h[0] - 1));
+      const lines = [`ひとり暮らしの高齢者 ${f(o.e[i])}世帯（2020年 ${f(o.e[0])}）`, `世帯数 ${f(o.h[i])}${i ? `（2020年から${ch > 0 ? '+' : ''}${ch}%）` : ''}`];
+      const pv = solo.pref[p.pref];
+      if (pv) lines.push(`${p.pref} ${pv.v[i]}%／全国 ${solo.nation.v[i]}%`);
+      if (i) lines.push('独自試算の目安');
+      return { main: `${o.v[i]}%（${y}年）`, lines };
     }
     if (isWork()) {
       const o = work && work.muni[p.code], i = workIdx();
@@ -1734,7 +1782,7 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
       (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
