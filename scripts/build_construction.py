@@ -1,4 +1,4 @@
-"""建築着工統計（国土交通省）の市区町村別・用途別の着工床面積 → data/construction.json
+"""建築着工統計（国土交通省）の市区町村別・用途別の着工床面積 → data/construction/<種類>.json
 
 出典: 国土交通省「建築着工統計調査」建築物着工統計 年次 第7表-2
   市区町村別、用途別（大分類）／建築物の数、床面積（2015〜2018年は工事費予定額も）
@@ -6,10 +6,9 @@
   ダウンロード: https://www.e-stat.go.jp/stat-search/file-download?statInfId=<ID>&fileKind=0
   利用規約: 政府標準利用規約（第2.0版）準拠、CC BY 4.0 互換・商用可。出典の記載が必要。
 
-用途のまとめ方（大分類のアルファベット）
-  all 全建築物 / home 住宅 = A居住専用住宅 + B居住専用準住宅 + C居住産業併用建築物 /
-  factory F製造業 / logi I運輸業（倉庫・物流施設など）/ shop J卸売・小売 /
-  it H情報通信業（データセンターなど）/ hotel M宿泊・飲食 / care O医療・福祉
+種類: 用途の大分類（第7表-2、住宅は A居住専用住宅 + B居住専用準住宅 + C居住産業併用建築物）と
+  構造（第6表-2: 木造・鉄骨鉄筋コンクリート造・鉄筋コンクリート造・鉄骨造・コンクリートブロック造・その他）。
+  対応は下の GROUPS。
 地図の値:
   v = 直近3年（2023〜2025年）の平均着工床面積 ÷ 2025年の人口（㎡/人・年）
   c = 直近3年の平均 ÷ 10年前の3年（2015〜2017年）の平均 − 1（%）
@@ -18,20 +17,39 @@
 statInfId（年次 第7表-2）: 2015 000031872472, 2016 000031529570, 2017 000031670129, 2018 000031794404,
   2019 000031909203, 2020 000032048038, 2021 000032166778, 2022 000040014551, 2023 000040140083,
   2024 000040247010, 2025 000040405892
-usage: python3 scripts/build_construction.py <dir with b72_<year>.xls>
+第6表-2（構造別）: 2015 000031872470, 2016 000031529428, 2017 000031670127, 2018 000031794402,
+  2019 000031909201, 2020 000032048036, 2021 000032166776, 2022 000040014549, 2023 000040140081,
+  2024 000040247008, 2025 000040405890
+usage: python3 scripts/build_construction.py <dir with b72_<year>.xls and b62_<year>.xls>
 """
 import glob, json, os, re, sys
 import xlrd
 
+# (表, 名前の候補) b72 = 第7表-2 用途別、b62 = 第6表-2 構造別
 GROUPS = {
-    'all': ['全建築物計'],
-    'home': ['Ａ居住専用住宅', 'Ｂ居住専用準住宅', 'Ｃ居住産業併用建築物'],
-    'factory': ['Ｆ製造業用建築物'],
-    'logi': ['Ｉ運輸業用建築物'],
-    'shop': ['J卸売業，小売業用建築物'],
-    'it': ['Ｈ情報通信業用建築物'],
-    'hotel': ['Ｍ宿泊業，飲食サービス業用建築物'],
-    'care': ['Ｏ医療，福祉用建築物'],
+    'all': ('b72', ['全建築物計']),
+    'home': ('b72', ['Ａ居住専用住宅', 'Ｂ居住専用準住宅', 'Ｃ居住産業併用建築物']),
+    'agri': ('b72', ['Ｄ農林水産業用建築物']),
+    'constr': ('b72', ['E鉱業，採石業，砂利採取業，建設業用建築物']),
+    'factory': ('b72', ['Ｆ製造業用建築物']),
+    'util': ('b72', ['G電気・ガス・熱供給・水道業用建築物']),
+    'it': ('b72', ['Ｈ情報通信業用建築物']),
+    'logi': ('b72', ['Ｉ運輸業用建築物']),
+    'shop': ('b72', ['J卸売業，小売業用建築物']),
+    'fin': ('b72', ['Ｋ金融業，保険業用建築物']),
+    'estate': ('b72', ['Ｌ不動産業用建築物']),
+    'hotel': ('b72', ['Ｍ宿泊業，飲食サービス業用建築物']),
+    'edu': ('b72', ['Ｎ教育，学習支援業用建築物']),
+    'care': ('b72', ['Ｏ医療，福祉用建築物']),
+    'svc': ('b72', ['Ｐその他のサービス業用建築物']),
+    'gov': ('b72', ['Ｑ公務用建築物']),
+    'misc': ('b72', ['Ｒ他に分類されない建築物']),
+    'wood': ('b62', ['木造']),
+    'src': ('b62', ['鉄骨鉄筋コンクリート造']),
+    'rc': ('b62', ['鉄筋コンクリート造']),
+    'steel': ('b62', ['鉄骨造']),
+    'cb': ('b62', ['コンクリートブロック造']),
+    'ostr': ('b62', ['その他']),
 }
 # 2015年以降に市制施行などでコードが変わった町（旧コード → 2020年のコード）
 ALIAS = {'04423': '04216', '40305': '40231'}
@@ -41,7 +59,7 @@ def norm(s):
     return re.sub(r'\s+', '', str(s).replace('　', ''))
 
 
-def read_year(path):
+def read_year(path, groups):
     sh = xlrd.open_workbook(path).sheet_by_index(0)
     cats, cur = [], ''
     for c in sh.row_values(4):
@@ -52,7 +70,7 @@ def read_year(path):
     for i, (c, m) in enumerate(zip(cats, meas)):
         if m.startswith('床面積'): col.setdefault(c, {})['f'] = i
         elif m.startswith('建築物の数'): col.setdefault(c, {})['n'] = i
-    for g, names in GROUPS.items():
+    for g, names in groups.items():
         for n in names:
             assert norm(n) in col, (path, n, list(col))
     out = {}
@@ -62,15 +80,21 @@ def read_year(path):
         if not m: continue
         code = ALIAS.get(m.group(1), m.group(1))
         num = lambda i: float(row[i]) if isinstance(row[i], float) else 0.0
-        out[code] = {g: (sum(num(col[norm(n)]['f']) for n in names), sum(num(col[norm(n)]['n']) for n in names)) for g, names in GROUPS.items()}
+        out[code] = {g: (sum(num(col[norm(n)]['f']) for n in names), sum(num(col[norm(n)]['n']) for n in names)) for g, names in groups.items()}
     return out
 
 
 def main(src):
     muni = json.load(open('data/muni.json'))
-    files = sorted(glob.glob(os.path.join(src, 'b72_*.xls')))
-    years = [int(re.search(r'(\d{4})', os.path.basename(f)).group(1)) for f in files]
-    data = {y: read_year(f) for y, f in zip(years, files)}
+    years = sorted(int(re.search(r'(\d{4})', os.path.basename(f)).group(1)) for f in glob.glob(os.path.join(src, 'b72_*.xls')))
+    data = {}
+    for y in years:
+        d = {}
+        for tb in ('b72', 'b62'):
+            gs = {g: names for g, (t, names) in GROUPS.items() if t == tb}
+            for c, v in read_year(os.path.join(src, f'{tb}_{y}.xls'), gs).items():
+                d.setdefault(c, {g: (0.0, 0.0) for g in GROUPS}).update(v)
+        data[y] = d
     res = {c: {g: [None] * len(years) for g in GROUPS} for c in muni}
     cnt = {c: {} for c in muni}
     for yi, y in enumerate(years):
@@ -137,7 +161,20 @@ def main(src):
     out['pref'] = {p: agg(cs) for p, cs in prefs.items()}
     out['nation'] = agg(list(muni))
     print('nation', out['nation'])
-    json.dump(out, open('data/construction.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    # 種類ごとに分けて書き出す（地図で選んだものだけ読み込む）
+    os.makedirs('data/construction', exist_ok=True)
+    for g in GROUPS:
+        part = {k: out[k] for k in ('years', 'avg', 'base')}
+        part['nation'] = {'v': out['nation']['v'][g], 'c': out['nation']['c'][g]}
+        part['pref'] = {p: {'v': o['v'][g], 'c': o['c'][g]} for p, o in out['pref'].items()}
+        part['muni'] = {}
+        for c, o in out['muni'].items():
+            m = {'s': o['s'][g], 'n': o['n'].get(g, 0)}
+            if g in o['v']: m['v'] = o['v'][g]
+            if g in o['c']: m['c'] = o['c'][g]
+            if o.get('w'): m['w'] = 1
+            part['muni'][c] = m
+        json.dump(part, open(f'data/construction/{g}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     # 色の区切りの参考: 人口千人以上の市区町村の分位
     for g in GROUPS:
         vs = sorted(o['v'][g] for c, o in out['muni'].items() if g in o['v'] and (muni[c].get('p2025') or 0) >= 1000)
