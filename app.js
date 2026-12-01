@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v' };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4 };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 32;
+  const DATA_V = 33;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -619,6 +619,13 @@
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
     if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (p[2] && p[2].startsWith('clim')) {
+      const [, v, sc] = p[2].split('.');
+      state.metric = 'clim';
+      if (['hot35', 'hot30', 'trop', 'frost', 'temp', 'rain'].includes(v)) state.cvar = v;
+      if (['2', '4'].includes(sc)) state.cscen = +sc;
+      if (y > 2070 && y <= 2090 && y % 5 === 0) state.year = y;
+    }
     if (p[2] && p[2].startsWith('build')) {
       const [, u, m] = p[2].split('.');
       state.metric = 'build';
@@ -644,7 +651,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」を加工して作成';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」、気象庁「平年値」「〇〇県の気候変動」を加工して作成';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -839,6 +846,7 @@
     c: (x) => `${x > 0 ? '+' : ''}${x}%`,
   };
   function scale() {
+    if (isClim()) return climScale();
     if (!isBuild()) return SCALES[state.metric];
     if (state.cmode === 'c') return BUILD_CHANGE;
     if (state.cmode === 'v') return { stops: buildUse().stops, colors: BUILD_COLORS, fmt: (v) => v.toLocaleString('ja-JP') + '㎡' };
@@ -997,6 +1005,70 @@
     }
     return soloCache[i];
   }
+  // ---- 気候の将来（独自試算、scripts/build_climate.py）: アメダス平年値（1991〜2020年）を、気象庁リーフレットの
+  //      21世紀末の気温上昇（2℃上昇・4℃上昇シナリオ）だけずらして数え直したもの。2025年以前は平年値、2075〜2090年まで選べる
+  const isClim = () => state.metric === 'clim';
+  let clim = null, climLoading = false;
+  const climCache = {};
+  const climYear = () => (state.year <= 2025 ? 0 : Math.min(state.year, 2090));
+  const climYearLabel = (y) => (y ? (y >= 2090 ? '21世紀末（2076〜2095年頃）' : `${y}年ごろ`) : '平年値（1991〜2020年）');
+  const CLIM_SCEN = { 2: '2℃上昇', 4: '4℃上昇' };
+  // 年 y・シナリオ sc の値。データは平年値と 2030/2040/2050/2060/2070/2090 年なので、その間は直線でつなぐ
+  function climVal(o, k, y, sc) {
+    if (k === 'rain') {
+      const r = clim.regions[o.r], f = climFrac(y, sc);
+      return Math.round((1 + (r.rain[sc === 2 ? 0 : 1] - 1) * f) * 10) / 10;
+    }
+    const a = o[k];
+    if (!y) return a[0];
+    const ys = clim.years, off = sc === 2 ? 1 : 1 + ys.length;
+    let i = ys.findIndex((x) => x >= y);
+    if (i <= 0) return a[off];
+    const t = (y - ys[i - 1]) / (ys[i] - ys[i - 1]), v = a[off + i - 1] + (a[off + i] - a[off + i - 1]) * t;
+    return k === 'temp' ? Math.round(v * 10) / 10 : Math.round(v);
+  }
+  function climFrac(y, sc) {
+    if (!y) return clim.rainf.now;
+    const ys = clim.years, f = clim.rainf[sc];
+    let i = ys.findIndex((x) => x >= y);
+    if (i <= 0) return f[0];
+    return f[i - 1] + (f[i] - f[i - 1]) * (y - ys[i - 1]) / (ys[i] - ys[i - 1]);
+  }
+  const CLIM_VARS = {
+    hot35: { name: '猛暑日', full: '猛暑日（最高気温35℃以上）の日数', unit: '日', fmt: (v) => v + '日',
+      stops: [0, 1, 3, 5, 10, 15, 20, 30, 40, 50], colors: ['#1e293b', '#fef3c7', '#fde68a', '#fcd34d', '#f59e0b', '#ea580c', '#dc2626', '#b91c1c', '#7f1d1d', '#3b0a0a'] },
+    hot30: { name: '真夏日', full: '真夏日（最高気温30℃以上）の日数', unit: '日', fmt: (v) => v + '日',
+      stops: [0, 10, 20, 30, 40, 50, 60, 80, 100, 130], colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#fef3c7', '#fde68a', '#f59e0b', '#ea580c', '#dc2626', '#991b1b', '#450a0a'] },
+    trop: { name: '熱帯夜', full: '熱帯夜（最低気温25℃以上）の日数', unit: '日', fmt: (v) => v + '日',
+      stops: [0, 1, 5, 10, 20, 30, 50, 70, 100, 140], colors: ['#1e293b', '#e0e7ff', '#c4b5fd', '#a78bfa', '#8b5cf6', '#c026d3', '#db2777', '#be123c', '#881337', '#4c0519'] },
+    frost: { name: '冬日', full: '冬日（最低気温0℃未満）の日数', unit: '日', fmt: (v) => v + '日',
+      stops: [0, 1, 10, 30, 60, 90, 120, 150], colors: ['#7f1d1d', '#f59e0b', '#fef3c7', '#bae6fd', '#38bdf8', '#0284c7', '#1d4ed8', '#1e1b4b'] },
+    temp: { name: '年平均気温', full: '年平均気温', unit: '℃', fmt: (v) => v + '℃',
+      stops: [-99, 6, 8, 10, 12, 14, 16, 18, 20, 22], colors: ['#1e1b4b', '#1d4ed8', '#3b82f6', '#7dd3fc', '#e0f2fe', '#fef3c7', '#fcd34d', '#f59e0b', '#dc2626', '#7f1d1d'] },
+    rain: { name: '大雨', full: '激しい雨の回数（20世紀末と比べた倍率）', unit: '倍', fmt: (v) => v + '倍',
+      stops: [-99, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 4], colors: ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#0ea5e9', '#0284c7', '#1d4ed8', '#1e3a8a', '#172554'] },
+  };
+  const climScale = () => {
+    const v = CLIM_VARS[state.cvar];
+    return { title: v.full, stops: v.stops, colors: v.colors, fmt: v.fmt };
+  };
+  function climExpr() {
+    if (!clim) {
+      if (!climLoading) {
+        climLoading = true;
+        fetch(`data/climate.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { clim = d; syncUI(); render(); });
+      }
+      return -9999;
+    }
+    const y = climYear(), key = `${state.cvar}.${state.cscen}.${y}`;
+    if (!climCache[key]) {
+      const e = ['match', ['get', 'code']];
+      for (const [c, o] of Object.entries(clim.muni)) e.push(c, climVal(o, state.cvar, y, state.cscen));
+      e.push(-9999);
+      climCache[key] = e;
+    }
+    return climCache[key];
+  }
   const fixedYear = () => isOld() || (isStat() && !isVac()) || isBuild();
   // 指標「白地図」: 色分けを出さず、国土地理院の白地図だけにする
   const isBlank = () => state.metric === 'blank';
@@ -1059,7 +1131,7 @@
     }
     return estCache[i];
   }
-  const muniOnly = () => isSolo() || isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
+  const muniOnly = () => isClim() || isSolo() || isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
   const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
@@ -1071,6 +1143,7 @@
     if (isSho()) return shoExpr();
     if (isWork()) return workExpr();
     if (isSolo()) return soloExpr();
+    if (isClim()) return climExpr();
     if (isStat()) return statMatch[state.metric] || -9999;
     if (isBuild()) return consExpr();
     if (isRisk()) return riskExpr();
@@ -1093,7 +1166,7 @@
   }
 
   function opacityExpr(layer, base) {
-    const p = ['to-number', ['get', 'p' + state.year], 0];
+    const p = ['to-number', ['get', 'p' + Math.min(state.year, 2070)], 0];
     if (state.metric === 'change') {
       const b = ['to-number', ['get', 'p' + state.base], 0];
       return ['case', ['all', ['<=', p, 0], ['<=', b, 0]], 0, base];
@@ -1247,8 +1320,12 @@
   }
 
   function syncUI() {
+    yearIn.min = isClim() ? 2015 : 1995;
+    yearIn.max = isClim() ? 2090 : 2070;
+    const tk = document.querySelector('#yearBox .ticks');
+    if (tk) tk.innerHTML = (isClim() ? ['平年値', '2040', '2065', '21世紀末'] : ['1995', '2020', '2045', '2070']).map((t) => `<span>${t}</span>`).join('');
     yearIn.value = state.year;
-    yearOut.textContent = isSolo() ? soloYear() : isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
+    yearOut.textContent = isClim() ? (climYear() || '平年値') : isSolo() ? soloYear() : isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
     const fut = state.year >= FUTURE_FROM;
     kind.textContent = fut ? '推計' : '実績';
     kind.classList.toggle('future', fut);
@@ -1257,6 +1334,9 @@
     $('kidsRow').hidden = !isKids();
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
+    $('climRow').hidden = !isClim();
+    for (const b of $('cvar').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.cvar));
+    for (const b of $('cscen').querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.v === state.cscen));
     $('cuse').value = state.cuse;
     for (const b of $('cmode').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.cmode));
     $('yearBox').hidden = fixedYear() || isBlank();
@@ -1281,6 +1361,10 @@
       kind.textContent = state.year > 2020 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year > 2020);
     }
+    if (isClim()) {
+      kind.textContent = climYear() ? `${climYear() >= 2090 ? '21世紀末' : '試算'}・${CLIM_SCEN[state.cscen]}` : '1991〜2020年';
+      kind.classList.toggle('future', !!climYear());
+    }
     if (isVac()) {
       kind.textContent = state.year >= 2030 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year >= 2030);
@@ -1303,6 +1387,8 @@
     if (isVac()) state.year = Math.min(2050, Math.max(2025, state.year));
     if ((isSho() || isWork()) && state.year < 2030) state.year = 2050;
     if (isSolo()) state.year = soloYear();
+    if (!isClim() && state.year > 2070) state.year = 2070;
+    if (isClim() && state.year < 2015) state.year = 2015;
     if (fixedYear()) stop();
     syncUI();
     render();
@@ -1328,8 +1414,18 @@
       if (!b) return;
       state[g] = b.dataset.v;
       if (g === 'metric' && state.metric === 'change' && state.year === state.base) state.year = 2050;
+      if (g === 'metric' && isClim() && state.year <= 2025) state.year = 2050;
       setYear(state.year);
       hideTip();
+    });
+  }
+
+  for (const [id, key] of [['cvar', 'cvar'], ['cscen', 'cscen']]) {
+    $(id).addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      state[key] = key === 'cscen' ? +b.dataset.v : b.dataset.v;
+      syncUI(); hideTip(); render();
     });
   }
 
@@ -1346,9 +1442,10 @@
     if (timer) { stop(); return; }
     $('play').textContent = '❚❚';
     $('play').setAttribute('aria-label', '停止');
-    if (state.year >= 2070) setYear(state.metric === 'aging' ? 2020 : isFiscal() || isRisk() ? 2025 : 1995);
+    const last = isClim() ? 2090 : 2070;
+    if (state.year >= last) setYear(state.metric === 'aging' ? 2020 : isFiscal() || isRisk() ? 2025 : isClim() ? 2020 : 1995);
     timer = setInterval(() => {
-      if (state.year >= 2070) { stop(); return; }
+      if (state.year >= (isClim() ? 2090 : 2070)) { stop(); return; }
       setYear(state.year + 5);
     }, 800);
   });
@@ -1399,8 +1496,20 @@
       (state.metric === 'k_tfr' ? '<div class="note">厚生労働省「人口動態保健所・市区町村別統計」の2018〜2022年の値（ベイズ推定値）。全国 1.33。</div>' : '') +
       (state.metric === 'migr' ? '<div class="note">2025年の1年間に、国内のほかの市区町村から引っ越してきた日本人から、出ていった日本人を引いた数を人口千人あたりにしたもの（‰）。青いほど人が移り住んでいる町です。人口の少ない町は数人の差で大きく振れます。</div>' : '') +
       (isBuild() ? buildNote() : '') +
+      (isClim() ? climNote() : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
+  }
+
+  function climNote() {
+    const y = climYear();
+    const head = y ? `${climYearLabel(y)}・${CLIM_SCEN[state.cscen]}シナリオ（${state.cscen === 2 ? 'パリ協定の目標が達成された世界。SSP1-2.6 に近い' : '温暖化対策をこれ以上とらなかった世界。SSP5-8.5 に近い'}）の目安です。`
+      : '今の気候（アメダスの1991〜2020年の平年値）です。年を2030年以降にすると将来の目安になります。';
+    const body = state.cvar === 'rain'
+      ? '気象庁の地方ごとのリーフレットにある「激しい雨（多くの地方は1時間50mm以上。北海道・東北・北陸は30mm以上、沖縄は3時間100mm以上）の回数が20世紀末の何倍になるか」を、世界の気温の上がり方に合わせて途中の年に割り振ったものです。地方単位の値なので、同じ地方の中では同じ色になります。'
+      : '独自試算です。近くのアメダス（全国914地点）の平年の気温に、気象庁「〇〇県の気候変動」（2025年3月）の21世紀末の気温上昇を足して日数を数え直し、人が住んでいる場所（1kmメッシュ）で平均しました。途中の年はIPCCの世界の気温の上がり方に合わせて割り振っています。標高の差は補正していません。' +
+        (state.cvar === 'temp' ? '<br>データセンターの冷却（外気冷房）は、年平均気温が低い地域ほど電気が少なくて済みます。' : '');
+    return `<div class="note">${head}${body}</div>`;
   }
 
   function buildNote() {
@@ -1437,7 +1546,7 @@
     const { pts } = sparkPath(vals, w, h, 4);
     const split = YEARS.indexOf(FUTURE_FROM) - 1;
     const line = (a) => a.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
-    const i = YEARS.indexOf(state.year);
+    const i = YEARS.indexOf(Math.min(state.year, 2070));
     return `<path d="${line(pts.slice(0, split + 1))}" fill="none" stroke="#e2e8f0" stroke-width="2"/>` +
       `<path d="${line(pts.slice(split))}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="4 3"/>` +
       `<line x1="${pts[i][0]}" x2="${pts[i][0]}" y1="0" y2="${h}" stroke="#f59e0b" stroke-width="1"/>` +
@@ -1510,7 +1619,7 @@
 
   function drawNation() {
     if (!nation) return;
-    const i = YEARS.indexOf(state.year);
+    const i = YEARS.indexOf(Math.min(state.year, 2070));
     $('nationVal').textContent = fmtPop(nation[i]);
     $('spark').innerHTML = sparkSVG(nation, 300, 70);
   }
@@ -1534,6 +1643,21 @@
       const pf = housing.pref[p.pref];
       if (pf != null) lines.push(`${p.pref} ${pf}%／全国 ${housing.nation}%`);
       return { main: `1980年以前 ${h.o}%`, lines, periods: h.d };
+    }
+    if (isClim()) {
+      const o = clim && clim.muni[p.code];
+      if (!o) return { main: 'データなし', lines: [] };
+      const v = CLIM_VARS[state.cvar], y = climYear(), f = (sc, yy) => v.fmt(climVal(o, state.cvar, yy, sc));
+      const lines = [];
+      if (state.cvar === 'rain') {
+        const r = clim.regions[o.r];
+        lines.push(`${r.ra}の「${r.rule}」の雨の回数`);
+      } else lines.push(`平年値（1991〜2020年） ${f(4, 0)}`);
+      if (y && y < 2090) lines.push(`${y}年ごろ 2℃上昇 ${f(2, y)}／4℃上昇 ${f(4, y)}`);
+      lines.push(`21世紀末 2℃上昇 ${f(2, 2090)}／4℃上昇 ${f(4, 2090)}`);
+      if (state.cvar !== 'rain') lines.push(`気温の上がり方は気象庁の${/[都道府県]$/.test(o.r) ? o.r : o.r + '地方'}の予測`);
+      if (y) lines.push('独自試算の目安');
+      return { main: `${v.name} ${f(state.cscen, y)}`, lines };
     }
     if (isSolo()) {
       const o = solo && solo.muni[p.code], i = soloIdx();
@@ -1847,10 +1971,10 @@
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() || isClim() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);
@@ -1864,7 +1988,7 @@
     const c = map.getCenter();
     const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
-    const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : state.metric;
+    const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : isClim() ? `clim.${state.cvar}.${state.cscen}` : state.metric;
     const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
       extra.map((x) => '/' + x).join('');
     history.replaceState(null, '', h);

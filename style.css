@@ -153,3 +153,8 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 .src-link:hover, .about a, .maplibregl-ctrl-attrib a { color: #7dd3fc; }
 .about-top { color: var(--text); }
 @media (max-width: 640px) { .badge { font-size: 10px; padding: 1px 6px; } }
+#climRow { gap: 6px; flex-wrap: wrap; }
+#climRow .seg { flex: 1 1 100%; }
+#cvar { flex-wrap: wrap; }
+#cvar button { flex: 1 0 30%; border-top: 1px solid var(--line); margin-top: -1px; }
+#cvar button:nth-child(3n+1) { border-left: 0; }
