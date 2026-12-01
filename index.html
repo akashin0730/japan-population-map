@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -53,6 +53,7 @@
       <button data-v="vacant" title="住宅のうち空き家の割合（2023年の実績、2030〜2050年は独自試算）">空き家率</button>
       <button data-v="shometsu" title="20〜39歳の女性が2020年からどれだけ減るか（独自試算）。2050年までに半分以下＝消滅可能性自治体の目安">消滅可能性</button>
       <button data-v="work" title="働き手の年齢（15〜64歳）の人数が2025年からどれだけ増減するか（将来推計）">働き手</button>
+      <button data-v="clim" title="猛暑日・熱帯夜・年平均気温・大雨の将来（気象庁の予測をもとにした独自試算、2℃上昇・4℃上昇シナリオ）">気候の将来</button>
       <button data-v="solo" title="65歳以上のひとり暮らし世帯が世帯に占める割合（2020年は国勢調査、2025〜2050年は独自試算）">独居高齢者</button>
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
@@ -81,6 +82,22 @@
       <button data-v="t" title="直近3年の平均の合計（大きな施設がどこに建っているか）">合計</button>
       <button data-v="a" title="直近3年の平均を市区町村の面積1km²あたりにした値（開発の密集）">面積あたり</button>
       <button data-v="c" title="10年前の3年平均と比べた増減">10年の増減</button>
+    </div>
+  </div>
+
+  <div class="row base-row" id="climRow" hidden>
+    <span class="label">気候</span>
+    <div class="seg" id="cvar">
+      <button data-v="hot35" aria-pressed="true" title="最高気温が35℃以上の日の数（1年）">猛暑日</button>
+      <button data-v="hot30" title="最高気温が30℃以上の日の数（1年）">真夏日</button>
+      <button data-v="trop" title="最低気温が25℃以上の日の数（1年）">熱帯夜</button>
+      <button data-v="frost" title="最低気温が0℃未満の日の数（1年）">冬日</button>
+      <button data-v="temp" title="1年の平均気温。データセンターの冷却のしやすさの目安にも">年平均気温</button>
+      <button data-v="rain" title="激しい雨の回数が20世紀末の何倍になるか（地方ごと）">大雨</button>
+    </div>
+    <div class="seg" id="cscen">
+      <button data-v="2" title="パリ協定の2℃目標が達成された世界（RCP2.6、SSP1-2.6 に近い）">2℃上昇</button>
+      <button data-v="4" aria-pressed="true" title="温暖化対策をこれ以上とらなかった世界（RCP8.5、SSP5-8.5 に近い）">4℃上昇</button>
     </div>
   </div>
 
@@ -213,6 +230,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
