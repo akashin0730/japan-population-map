@@ -145,3 +145,4 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #buildRow { gap: 6px; flex-wrap: wrap; }
 #buildRow select { flex: 1 1 150px; min-width: 0; }
 #buildRow .seg { flex: 1 1 100%; }
+#ptsLegend .npp-t td, #ptsLegend .npp-t th { white-space: nowrap; }
