@@ -137,6 +137,11 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #ptsLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
 #ptsLegend .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 #ptsLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; }
+#ptsLegend .npp-btn { margin: 4px 0; padding: 2px 10px; border-radius: 999px; border: 1px solid #f43f5e; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#ptsLegend .npp-btn[aria-pressed="true"] { background: #f43f5e; color: #fff; }
+#ptsLegend .npp-t { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+#ptsLegend .npp-t th, #ptsLegend .npp-t td { padding: 1px 6px; text-align: right; }
+#ptsLegend .npp-t th:first-child, #ptsLegend .npp-t td:first-child { text-align: left; }
 #buildRow { gap: 6px; flex-wrap: wrap; }
 #buildRow select { flex: 1 1 150px; min-width: 0; }
 #buildRow .seg { flex: 1 1 150px; }
