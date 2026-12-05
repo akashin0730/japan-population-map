@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 34;
+  const DATA_V = 35;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -580,7 +580,7 @@
         paint: { 'text-color': '#f9a8d4', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
       // ゴルフ場: 国土数値情報 土地利用細分メッシュ（ゴルフ場のマスをまとめた点、scripts/golf.py）＋地理院の注記の名前
       map.addSource('golf', { type: 'geojson', data: `data/golf.geojson?v=${DATA_V}`,
-        attribution: 'ゴルフ場：国土交通省「国土数値情報（土地利用細分メッシュ）」を加工して作成・名前は国土地理院ベクトルタイル' });
+        attribution: 'ゴルフ場：国土交通省「国土数値情報（土地利用細分メッシュ）」を加工して作成・名前は国土地理院ベクトルタイル・河川敷などの補完は ' + ATTR_OSM });
       map.addLayer({ id: 'golf-pt', type: 'circle', source: 'golf',
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['interpolate', ['linear'], ['get', 'ha'], 15, 1.8, 200, 3.5], 12, ['interpolate', ['linear'], ['get', 'ha'], 15, 5, 200, 10]],
           'circle-color': '#84cc16', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 } });
@@ -1882,7 +1882,7 @@
         (p.w ? '<div class="d">クリックでウェブサイトを開く</div>' : '') + '<div class="d">出典：© OpenStreetMap contributors</div>';
     } else if (id === 'golf-pt') {
       html = `<div class="n">${p.n || 'ゴルフ場（名前不明）'}</div><div class="d">ゴルフ場・約${p.ha}ha</div>` +
-        '<div class="d">出典：国土数値情報（土地利用細分メッシュ 2021年）・国土地理院ベクトルタイル</div>';
+        (p.o ? '<div class="d">出典：© OpenStreetMap contributors</div>' : '<div class="d">出典：国土数値情報（土地利用細分メッシュ 2021年）・国土地理院ベクトルタイル</div>');
     } else if (id === 'dc-pt') {
       const st = { op: '稼働中', uc: '建設中', pl: '計画・構想' }[p.s];
       html = `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}</div>` +
