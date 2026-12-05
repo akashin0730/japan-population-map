@@ -34,7 +34,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 33;
+  const DATA_V = 34;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -365,6 +365,19 @@
         'circle-stroke-color': ['match', ['get', 's'], 'pl', '#22d3ee', 'x', '#64748b', '#0b1220'], 'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 'x', 1.5, 1.2] }, label: 8,
       legend: '<span class="k"><i style="background:#22d3ee"></i>半導体工場</span><span class="k"><i style="background:#a78bfa"></i>ウエハ・材料</span><span class="k"><i style="background:#fde047"></i>新設・増設の建設中</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #22d3ee"></i>計画</span><span class="k"><i style="background:#64748b"></i>中止・撤退</span><div>主な半導体工場（前工程）とウエハ工場、新設・増設中の工場、約60件を各社の公開情報・報道から手作業でまとめた2026年時点の目安。後工程や小さな工場、製造装置・材料の工場の多くは含みません。位置は市町村くらいの目安。物流倉庫やほかの工場の新設は、商用で使える全国のデータが見つからないため載せていません。</div>',
       tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}（位置は市町村くらいの目安）</div><div class="d">${{ op: '稼働中', uc: '建設・立ち上げ中', pl: '計画', x: '中止・撤退' }[p.s]}${p.x ? `・${p.x}` : ''}</div><div class="d">各社の公開情報・報道から</div>` },
+    stad: { g: 'sport', name: 'スタジアム', chip: '#fde047', src: 'stadiums', attr: 'スタジアム：' + ATTR_OSM + '・プロ野球・Jリーグの本拠地は各リーグの公開情報をもとに作成', minzoom: 0,
+      layout: { 'circle-sort-key': ['case', ['has', 'pro'], 1, 0] },
+      paint: { 'circle-radius': rz(['case', ['has', 'pro'], 4.5, 1.8], ['case', ['has', 'pro'], 11, 6]),
+        'circle-color': ['match', ['get', 'k'], 'b', '#fb923c', 's', '#22c55e', 'a', '#38bdf8', '#a8a29e'],
+        'circle-stroke-color': ['case', ['has', 'pro'], '#e11d48', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'pro'], 2.5, 0.8] }, label: 6,
+      labelText: ['step', ['zoom'], ['coalesce', ['get', 't'], ''], 10, ['coalesce', ['get', 'n'], '']],
+      legend: '<span class="k"><i style="background:#fb923c;box-shadow:0 0 0 2px #e11d48"></i>プロ野球の本拠地</span><span class="k"><i style="background:#22c55e;box-shadow:0 0 0 2px #e11d48"></i>Jリーグの本拠地</span><span class="k"><i style="background:#fb923c"></i>野球場</span><span class="k"><i style="background:#22c55e"></i>サッカー・ラグビー場</span><span class="k"><i style="background:#38bdf8"></i>陸上競技場</span><span class="k"><i style="background:#a8a29e"></i>アリーナ・ドーム・競輪場など</span><div>観客席のあるスタジアムは OpenStreetMap から。プロ野球12球団（一軍）と Jリーグ 2026/27シーズンの60クラブの本拠地は、各リーグの公開情報から手作業でまとめた2026年12月時点の目安で、赤い輪で示します。名前は命名権の呼び名。</div>',
+      tip: (p) => p.pro ? `<div class="n">${p.n}</div><div class="d">${p.t}</div><div class="d">${p.pro === 'NPB' ? 'プロ野球の本拠地' : `Jリーグ（${p.pro}）の本拠地`}・2026年12月時点</div><div class="d">位置：© OpenStreetMap contributors</div>`
+        : `<div class="n">${p.n || 'スタジアム'}</div><div class="d">${{ b: '野球場', s: 'サッカー・ラグビー場', a: '陸上競技場', o: 'アリーナ・ドーム・競技場など' }[p.k]}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    field: { g: 'sport', name: '野球場・サッカー場', chip: '#fdba74', src: 'fields', attr: '野球場・サッカー場：' + ATTR_OSM, minzoom: 10,
+      paint: { 'circle-radius': rz(1.5, 4.5), 'circle-color': ['match', ['get', 'k'], 'b', '#fdba74', '#86efac'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.5 }, label: 14,
+      legend: '<span class="k"><i style="background:#fdba74"></i>野球・ソフトボールのグラウンド</span><span class="k"><i style="background:#86efac"></i>サッカー・ラグビーのグラウンド</span><div>拡大（ズーム10以上）すると表示します。OpenStreetMap に登録された公園・学校・河川敷などのグラウンドで、すべてではありません。</div>',
+      tip: (p) => `<div class="n">${p.n || (p.k === 'b' ? '野球場' : 'サッカー場')}</div><div class="d">${p.k === 'b' ? '野球・ソフトボールのグラウンド' : 'サッカー・ラグビーのグラウンド'}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
   };
   // ---- 原発: 状態ごとの合計と「再稼働したら」（止まっている既設の炉をすべて動かした場合の独自試算、稼働率80%）
   const NPP_S = { run: '再稼働済み（稼働中）', ok: '審査に合格・まだ動いていない', rv: '審査中', na: '審査の申請をしていない' };
@@ -487,9 +500,9 @@
         else map.addSource(k, { type: 'geojson', data: `data/${o.src}.geojson?v=${DATA_V}`, ...(o.attr ? { attribution: o.attr } : {}) });
         const sl = o.vec ? { 'source-layer': o.layer } : {};
         if (o.line) map.addLayer({ id: k + '-pt', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) }, 'muni-hover');
-        else map.addLayer({ id: k + '-pt', type: 'circle', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint });
+        else map.addLayer({ id: k + '-pt', type: 'circle', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) });
         if (o.label != null) map.addLayer({ id: k + '-label', type: 'symbol', source: k, ...sl, minzoom: o.label,
-          layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, ...(o.line ? { 'symbol-placement': 'line' } : {}) },
+          layout: { 'text-field': o.labelText || ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, ...(o.line ? { 'symbol-placement': 'line' } : {}) },
           paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
         ptsLoaded.add(k);
       }
@@ -1256,7 +1269,7 @@
   });
 
   const infBox = $('infra');
-  const chipBoxes = { life: $('lifeChips'), ind: $('indChips') };
+  const chipBoxes = { life: $('lifeChips'), ind: $('indChips'), sport: $('sportChips') };
   for (const it of INFRA) {
     const b = document.createElement('button');
     b.dataset.v = it.id;
