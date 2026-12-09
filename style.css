@@ -60,6 +60,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 #ageLegend .note { line-height: 1.5; margin-bottom: 6px; }
 #infra button i { display: inline-block; margin-right: 5px; vertical-align: middle; }
 #infra button i.ln { width: 10px; height: 3px; border-radius: 2px; }
+#land button i.fl { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 #infra button i.pt { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #0b1220; }
 #infra button[aria-pressed="true"], #mapopts button[aria-pressed="true"], #buildings button[aria-pressed="true"] { background: #1e293b; border-color: #e2e8f0; }
 .hint { margin: 0 0 6px 52px; font-size: 11px; color: var(--muted); }
@@ -163,3 +164,6 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #cvar { flex-wrap: wrap; }
 #cvar button { flex: 1 0 30%; border-top: 1px solid var(--line); margin-top: -1px; }
 #cvar button:nth-child(3n+1) { border-left: 0; }
+#zoneLegend .pl { margin: 2px 0 6px; }
+#zoneLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+#zoneLegend .k i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

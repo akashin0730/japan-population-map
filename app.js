@@ -333,6 +333,22 @@
     return true;
   }
 
+  // ---- 用途地域（国土数値情報 A55 都市計画決定情報 2024年度、CC BY 4.0、scripts/build_zoning.py）。色は都市計画図の標準色に近づけたもの
+  const ZONES = [
+    { n: '第一種低層住居専用地域', c: '#00995c', d: '低い住宅のための地域。小さなお店や事務所を兼ねた住宅、小中学校などは建てられる' },
+    { n: '第二種低層住居専用地域', c: '#6fcf8f', d: '主に低い住宅の地域。150㎡までの小さなお店などは建てられる' },
+    { n: '第一種中高層住居専用地域', c: '#a3d65c', d: 'マンションなど中高層住宅の地域。病院・大学、500㎡までのお店などは建てられる' },
+    { n: '第二種中高層住居専用地域', c: '#d4e86b', d: '主に中高層住宅の地域。1,500㎡までのお店や事務所などは建てられる' },
+    { n: '第一種住居地域', c: '#fff176', d: '住まいの環境を守る地域。3,000㎡までのお店・事務所・ホテルなどは建てられる' },
+    { n: '第二種住居地域', c: '#ffd180', d: '主に住まいの環境を守る地域。お店・事務所・ホテル・カラオケなども建てられる' },
+    { n: '準住居地域', c: '#ffab40', d: '道路沿いで、車関連の施設などと住まいが調和する地域' },
+    { n: '田園住居地域', c: '#c5a46d', d: '農地と調和した低い住宅の地域。農産物の直売所なども建てられる' },
+    { n: '近隣商業地域', c: '#f8a5c2', d: '近所の人が日用品を買うお店などの地域。住宅や小さな工場も建てられる' },
+    { n: '商業地域', c: '#e53935', d: '銀行・映画館・百貨店などが集まる地域。住宅や小さな工場も建てられる' },
+    { n: '準工業地域', c: '#b39ddb', d: '主に環境悪化のおそれのない工場の地域。危険性・環境悪化の大きい工場のほかは、ほとんど建てられる' },
+    { n: '工業地域', c: '#4fc3f7', d: 'どんな工場でも建てられる地域。住宅やお店は建てられるが、学校・病院・ホテルは建てられない' },
+    { n: '工業専用地域', c: '#1e64c8', d: '工場のための地域。どんな工場でも建てられるが、住宅・お店・学校・病院・ホテルなどは建てられない' },
+  ];
   // ---- 点や線の重ね（暮らし・産業・地形）: 押したときにはじめてデータを読む
   // g: 並べる行（life 暮らし・ind 産業とエネルギー・geo 地形）、src: data/ のファイル、paint: circle か line の見た目、tip: ツールチップ
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
@@ -425,6 +441,15 @@
       paint: { 'circle-radius': rz(1.5, 4.5), 'circle-color': ['match', ['get', 'k'], 'b', '#fdba74', '#86efac'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.5 }, label: 14,
       legend: '<span class="k"><i style="background:#fdba74"></i>野球・ソフトボールのグラウンド</span><span class="k"><i style="background:#86efac"></i>サッカー・ラグビーのグラウンド</span><div>拡大（ズーム10以上）すると表示します。OpenStreetMap に登録された公園・学校・河川敷などのグラウンドで、すべてではありません。</div>',
       tip: (p) => `<div class="n">${p.n || (p.k === 'b' ? '野球場' : 'サッカー場')}</div><div class="d">${p.k === 'b' ? '野球・ソフトボールのグラウンド' : 'サッカー・ラグビーのグラウンド'}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    zone: { g: 'land', name: '用途地域', chip: '#fff176', fill: true, vec: 'zoning', layer: 'zoning', minzoom: 8, legendEl: 'zoneLegend',
+      attr: '用途地域：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
+      paint: { 'fill-color': ['match', ['get', 'c'], ...ZONES.flatMap((z, i) => [i + 1, z.c]), '#94a3b8'],
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 13, 0.7, 16, 0.55], 'fill-outline-color': 'rgba(15,23,42,0.35)' },
+      legend: () => ZONES.map((z) => `<span class="k"><i style="background:${z.c}"></i>${z.n}</span>`).join('') +
+        '<div>拡大（ズーム8以上）すると表示します。都市計画で決められた13種類の用途地域（2022〜2024年時点、1,214市区町村）。色のないところは用途地域の指定がない場所（市街化調整区域・都市計画区域の外など）か、データのない市町村です。範囲はおおよそで、建築や不動産の手続きには使えません。正確な情報は各市区町村の都市計画の窓口で確認してください。指標を「白地図」にすると見やすくなります。</div>',
+      tip: (p) => { const z = ZONES[p.c - 1] || { n: '用途地域', d: '' };
+        return `<div class="n">${z.n}</div><div class="d">${z.d}</div>` + (p.f || p.b ? `<div class="d">容積率 ${p.f || '—'}%・建ぺい率 ${p.b || '—'}%</div>` : '') +
+          '<div class="d">範囲はおおよそです（2022〜2024年時点）</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>'; } },
   };
   // ---- 原発: 状態ごとの合計と「再稼働したら」（止まっている既設の炉をすべて動かした場合の独自試算、稼働率80%）
   const NPP_S = { run: '再稼働済み（稼働中）', ok: '審査に合格・まだ動いていない', rv: '審査中', na: '審査の申請をしていない' };
@@ -546,7 +571,8 @@
         if (o.vec) map.addSource(k, { type: 'vector', url: tiles(o.vec), attribution: o.attr });
         else map.addSource(k, { type: 'geojson', data: `data/${o.src}.geojson?v=${DATA_V}`, ...(o.attr ? { attribution: o.attr } : {}) });
         const sl = o.vec ? { 'source-layer': o.layer } : {};
-        if (o.line) map.addLayer({ id: k + '-pt', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) }, 'muni-hover');
+        if (o.fill) map.addLayer({ id: k + '-pt', type: 'fill', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint }, 'muni-hover');
+        else if (o.line) map.addLayer({ id: k + '-pt', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) }, 'muni-hover');
         else map.addLayer({ id: k + '-pt', type: 'circle', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) });
         if (o.label != null) map.addLayer({ id: k + '-label', type: 'symbol', source: k, ...sl, minzoom: o.label,
           layout: { 'text-field': o.labelText || ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, ...(o.line ? { 'symbol-placement': 'line' } : {}) },
@@ -557,14 +583,20 @@
       for (const id of [k + '-pt', k + '-label']) {
         if (!map.getLayer(id)) continue;
         map.setLayoutProperty(id, 'visibility', on2 ? 'visible' : 'none');
-        if (on2 && !o.line) map.moveLayer(id);
+        if (on2 && !o.line && !o.fill) map.moveLayer(id);
       }
       if (map.getLayer(k + '-label')) {
         map.setPaintProperty(k + '-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
         map.setPaintProperty(k + '-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
       }
     }
-    const leg = Object.entries(PTS).filter(([k, o]) => state.infra.includes(k) && o.legend);
+    // 凡例: legendEl があるもの（用途地域）はそのボタンの行の下に、ほかは ptsLegend にまとめる
+    for (const [k, o] of Object.entries(PTS)) if (o.legendEl) {
+      const el = $(o.legendEl), on = state.infra.includes(k);
+      el.hidden = !on;
+      if (on) el.innerHTML = `<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`;
+    }
+    const leg = Object.entries(PTS).filter(([k, o]) => state.infra.includes(k) && o.legend && !o.legendEl);
     $('ptsLegend').hidden = !leg.length;
     $('ptsLegend').innerHTML = leg.map(([k, o]) => `<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`).join('');
   }
@@ -580,7 +612,7 @@
     { id: 'dc', name: 'データセンター', color: '#ec4899' },
     { id: 'golf', name: 'ゴルフ場', color: '#84cc16' },
     { id: 'camp', name: 'キャンプ場', color: '#f59e0b' },
-    ...Object.entries(PTS).filter(([, o]) => o.g !== 'none').map(([id, o]) => ({ id, name: o.name, color: o.chip, line: o.line, g: o.g })),
+    ...Object.entries(PTS).filter(([, o]) => o.g !== 'none').map(([id, o]) => ({ id, name: o.name, color: o.chip, line: o.line, fill: o.fill, g: o.g })),
   ];
   const INFRA_LINE_MIN = 11;
   const BRIDGE_ROAD = [2703, 2713, 2723], TUNNEL_ROAD = [2704, 2714, 2724];
@@ -1321,7 +1353,9 @@
   for (const it of INFRA) {
     const b = document.createElement('button');
     b.dataset.v = it.id;
-    b.innerHTML = `<i class="${it.line ? 'ln' : 'pt'}" style="background:${it.color}"></i>${it.name}`;
+    b.innerHTML = `<i class="${it.line ? 'ln' : it.fill ? 'fl' : 'pt'}" style="background:${it.fill ? 'linear-gradient(90deg,#00995c 0 33%,#fff176 33% 66%,#e53935 66%)' : it.color}"></i>${it.name}`;
+    // 用途地域は「土地」の行（地価と同じ行）に置く。地価ボタンがあるので行ごとのクリックは使わない
+    if (it.g === 'land') { $('land').appendChild(b); b.addEventListener('click', () => infBox.dispatchEvent(new CustomEvent('chip', { detail: b }))); continue; }
     (chipBoxes[it.g] || infBox).appendChild(b);
   }
   for (const box of Object.values(chipBoxes)) box.parentElement.hidden = !box.children.length;
@@ -1405,7 +1439,7 @@
     $('age').setAttribute('aria-pressed', String(state.age));
     $('lp').setAttribute('aria-pressed', String(state.lp));
     $('labels').setAttribute('aria-pressed', String(state.labels));
-    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
+    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button, #sportChips button, #land button[data-v]')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
     const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
     $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
     $('oldhouse').setAttribute('aria-pressed', String(isOld()));
