@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, chome: true, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4, trc: 't' };
+  const state = { year: 2020, unit: 'muni', metric: 'blank', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, chome: true, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4, trc: 't' };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
