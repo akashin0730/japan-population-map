@@ -90,6 +90,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 #tip .v { font-size: 18px; font-weight: 800; margin: 2px 0; }
 #tip .d { color: var(--muted); }
 #tip .ch { color: #facc15; font-size: 12px; margin-top: 1px; }
+#tip .here { border-top: 1px solid rgba(148,163,184,.3); margin-top: 5px; padding-top: 4px; max-width: 300px; }
+#tip .here .d { color: #e2e8f0; }
+#tip .here .sm { color: var(--muted); font-size: 11px; }
 #tip .v.sm { font-size: 13px; font-weight: 700; line-height: 1.4; max-width: 240px; }
 #tip .sp-lab { display: flex; justify-content: space-between; font-size: 10px; }
 #tip svg { width: 180px; height: 40px; display: block; margin-top: 4px; }
@@ -168,3 +171,8 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #zoneLegend .pl { margin: 2px 0 6px; }
 #zoneLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
 #zoneLegend .k i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+#geoLegend .pl, #busLegend .pl { margin: 2px 0 6px; }
+#geoLegend .k, #busLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+#geoLegend .k i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+#busLegend .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+#busLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; }

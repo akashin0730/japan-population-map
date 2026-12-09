@@ -31,6 +31,12 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
   - `scripts/build_misc.py` → 駅の乗降客数 `data/passengers.geojson`（S12-24）
   - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・道の駅・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
   - `scripts/semis.py` → 主な半導体工場（手作業、`data/semis.geojson`）
+- 住まい選びの重ね（2026-12-09 追加）
+  - `scripts/build_yudo.py` → 立地適正化計画の居住誘導区域・都市機能誘導区域 `tiles/yudo.pmtiles`（6MB）と、データのある市町村 `data/yudo_cities.json`（国土数値情報 A55-24 の `*_ritteki.geojson`）
+  - `scripts/build_gakku.py` → 小学校区・中学校区 `tiles/gakku.pmtiles`（24MB、z10–12。A27-23・A32-23、市区町村ごとの利用条件で商用不可などを除く）
+  - `scripts/build_bus.py` → バス路線・バス停 `tiles/bus.pmtiles`（29MB、z9–12。N07-22・P11-22）
+  - `scripts/build_shopdist.py` → `muni_stats.json` のスーパーまでの距離 `sm`（`tiles/shops.pmtiles` の z14 の点と 1km メッシュの人口から）
+  - 標高（地理院の標高タイル dem_png をブラウザで色分けする `gsidem://` プロトコル）と地形分類（地理院の地形分類 GeoJSON タイルを見えている範囲だけ読む）は外部タイルを直接使う。地形分類の名前・色・説明は `data/landform.json`
 - `data/muni_stats.json`：空き家率（令和5年住宅・土地統計調査 第1-2表）、外国人住民の割合・転入超過率（住民基本台帳 令和8年1月1日・令和7年人口動態）。`python3 scripts/build_stats.py <第1-2表.xlsx> <総計.xlsx> <外国人住民.xlsx> <日本人住民.xlsx>`（入手先は scripts/build_stats.py の先頭）
 - `data/construction/<種類>.json`：建築着工（国土交通省「建築着工統計調査」建築物着工統計 年次 第7表-2 用途別・第6表-2 構造別、市区町村別、2015〜2025年）。e-Stat の xls を `b72_<年>.xls`・`b62_<年>.xls` の名前で1つのフォルダに置いて `python3 scripts/build_construction.py <フォルダ>`（statInfId は PR の説明か scripts/build_construction.py の先頭）
 - `data/fiscal.json`：財政力指数など（総務省「主要財政指標一覧」平成22〜令和6年度、`scripts/build_fiscal.py` で作成）

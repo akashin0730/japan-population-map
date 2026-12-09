@@ -107,6 +107,12 @@ td:first-child { white-space: nowrap; }
       <tr><td>ゴルフ場</td><td>国土交通省「国土数値情報（土地利用細分メッシュ）」、名前は国土地理院ベクトルタイル。河川敷などメッシュで抜けるものは OpenStreetMap で補完</td><td>2021年（補完分は2026年12月）</td><td class="lic">CC BY 4.0／国土地理院コンテンツ利用規約／ODbL 1.0</td></tr>
       <tr><td>地価</td><td>国土交通省「国土数値情報（地価公示・都道府県地価調査）」</td><td>2026年1月1日・7月1日</td><td class="lic">CC BY 4.0</td></tr>
       <tr><td>用途地域</td><td>国土交通省「国土数値情報（都市計画決定情報）」2024年度版（各市区町村の都市計画決定GISデータをもとに整備）。範囲はおおよそで、建築確認や重要事項説明などの手続きには使えません</td><td>2022〜2024年（市区町村により異なる）、1,214市区町村</td><td class="lic">CC BY 4.0（市区町村ごとに有償利用不可などの条件がある旧版「用途地域」データは使っていません）</td></tr>
+      <tr><td>立地適正化計画（居住誘導区域・都市機能誘導区域）</td><td>国土交通省「国土数値情報（都市計画決定情報）」2024年度版の立地適正化計画。区域はおおよそで、正確な区域は各市町村の窓口で確認が必要です</td><td>2024年度版（市町村により異なる）、データのある480市町村</td><td class="lic">CC BY 4.0</td></tr>
+      <tr><td>小学校区・中学校区</td><td>国土交通省「国土数値情報（小学校区・中学校区データ）」令和5年度。学区は変わることがあり、正確な学区は各市区町村の教育委員会で確認が必要です</td><td>2023年度</td><td class="lic">CC BY 4.0（一部制限）。市区町村ごとの<a href="https://nlftp.mlit.go.jp/ksj/gml/codelist/R5_Terms_of_use_municipality_data.xlsx" target="_blank" rel="noopener">利用条件</a>で商用利用不可・再配布不可・事前確認が必要とされた28市町村は除外</td></tr>
+      <tr><td>バス路線・バス停</td><td>国土交通省「国土数値情報（バスルート・バス停留所データ）」令和4年度</td><td>2022年度</td><td class="lic">CC BY 4.0（非商用の2010・2011年度版は使っていません）</td></tr>
+      <tr><td>スーパーまで</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> のスーパー・ショッピングモールと、国土数値情報「将来推計人口メッシュ」の2020年の人口（1kmメッシュ）から、人口で重みづけした直線距離を計算</td><td>2026年11月の取得時点、人口は2020年</td><td class="lic">ODbL 1.0、CC BY 4.0</td></tr>
+      <tr><td>標高</td><td>国土地理院「地理院タイル（標高タイル）」を色分け（<a href="https://maps.gsi.go.jp/development/demtile.html" target="_blank" rel="noopener">標高タイルの説明</a>）</td><td>表示時点の配信データ</td><td class="lic">国土地理院コンテンツ利用規約（政府標準利用規約準拠）</td></tr>
+      <tr><td>地形分類</td><td>国土地理院「地形分類（自然地形）」ベクトルタイル提供実験（<a href="https://github.com/gsi-cyberjapan/experimental_landformclassification" target="_blank" rel="noopener">説明</a>）。名前・色・成り立ちと災害リスクの説明も同じ提供実験のスタイル定義から</td><td>表示時点の配信データ（調査時点の地形）</td><td class="lic">国土地理院コンテンツ利用規約（政府標準利用規約準拠）</td></tr>
       <tr><td>ハザード（洪水・内水・高潮・津波・土砂災害・家屋倒壊）</td><td>国土交通省「ハザードマップポータルサイト」の重ねるハザードマップ オープンデータ（<a href="https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html" target="_blank" rel="noopener">利用規約</a>）</td><td>表示時点の配信データ</td><td class="lic">公共データ利用規約（PDL1.0）</td></tr>
       <tr><td>白地図・陰影・川・地名・建物の形・橋・トンネル・ダム・港</td><td>国土地理院「地理院タイル」「地理院地図Vector」（<a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html" target="_blank" rel="noopener">利用規約</a>）</td><td>表示時点の配信データ</td><td class="lic">国土地理院コンテンツ利用規約（政府標準利用規約準拠）</td></tr>
       <tr><td>建物ごとの築年</td><td>国土交通省「3D都市モデル（Project PLATEAU）」</td><td>2020〜2025年度整備分</td><td class="lic">PLATEAU の利用規約（CC BY 4.0 互換）</td></tr>
@@ -124,7 +130,7 @@ td:first-child { white-space: nowrap; }
     <li>作り方（スクリプト）は <a href="https://github.com/akashin0730/japan-population-map" target="_blank" rel="noopener">GitHub のリポジトリ</a>にあります。誤りに気づいたら、リポジトリの Issues でお知らせください。</li>
   </ul>
 
-  <p class="muted" style="margin-top:32px">最終更新：2026年12月1日</p>
+  <p class="muted" style="margin-top:32px">最終更新：2026年12月9日</p>
   <a class="back" href="./">← 地図に戻る</a>
 </main>
 </body>
