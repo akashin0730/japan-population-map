@@ -110,3 +110,17 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - データセンター：`scripts/datacenters.py` → `data/datacenters.geojson`（約300件）。(1) Japan Data Center Watch の公開施設台帳 API（CSV・GeoJSON。利用条件は出典表示とリンク）、(2) 日本データセンター協会（JDCC）の会員のデータセンター一覧（既存の拠点。市区町村名から `scripts/muni_label_points.json`＝地理院地図Vector の市区町村名の注記の位置で目安の位置を付ける。都道府県までのものは除く）、(3) この2つにない建設中・計画を手作業で補った `MANUAL`。重なる施設は (1) を残す。同じ場所に重なる点は少しずらす。作り直すときは `python3 scripts/datacenters.py`（japandatacenter.org と www.jdcc.or.jp に接続できること）。
 - キャンプ場：`scripts/camps.py` → `data/camps.geojson`（約2,900か所）。OpenStreetMap（ODbL、出典表示「© OpenStreetMap contributors」が必要）の tourism=camp_site / caravan_site。download.openstreetmap.fr の日本8地方の抽出から osmium で取り出す（手順は scripts/camps.py の先頭）。避難所など臨時のもの・私有のものは除く。download.geofabrik.de と overpass-api.de はこの環境からは接続が切られる。
 - ゴルフ場：`scripts/golf.py` → `data/golf.geojson`（約2,000か所）。国土数値情報 土地利用細分メッシュ L03-b-21（2021年、100m メッシュ、CC BY 4.0）の区分 1600「ゴルフ場」のマスを、2マス以内のすき間を許してつなげ、15マス（15ha）以上を1か所とする。名前は範囲にかかる国土地理院ベクトルタイル z14 の注記（annoCtg 531）からゴルフ場らしい名前を取る。入力は各 1次メッシュの zip の dbf から `L03b_002 == "1600"` の `L03b_001` を抜き出した一覧（176ファイル、各 約22MB）。
+
+## 町丁目（拡大時の境界・名前）
+
+`tiles/chome.pmtiles`（約56MB）: e-Stat 統計GIS「国勢調査 2020年 小地域（町丁・字等別）」境界データ（政府標準利用規約 2.0）。
+都道府県ごとの Shapefile を `https://www.e-stat.go.jp/gis/statmap-search/data?dlserveyId=A002005212020&code={01..47}&coordSys=1&format=shape&downloadType=5&datum=2011` から取得し、
+
+```
+python3 scripts/build_chome.py <zipのディレクトリ> <出力>
+tippecanoe -f -o tiles/chome.pmtiles -Z13 -z13 --no-tile-size-limit -S 2 --detect-shared-borders -r1 --no-feature-limit \
+  -L'{"file":"<出力>/chome.geojsonl","layer":"c"}' -L'{"file":"<出力>/chome_pt.geojsonl","layer":"cl"}'
+```
+
+ズーム13の1段だけにして容量を抑えている（ズーム12〜14にすると163MBで GitHub Pages の1ファイル上限を超える）。
+ズーム13未満ではタイルを読み込まない。境界ポリゴン（layer `c`: 名前 n・人口 p・世帯 h・市区町村 m）と名前の位置（layer `cl`）。水面調査区は除外。

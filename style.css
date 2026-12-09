@@ -88,6 +88,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 #tip .n { font-weight: 700; font-size: 14px; }
 #tip .v { font-size: 18px; font-weight: 800; margin: 2px 0; }
 #tip .d { color: var(--muted); }
+#tip .ch { color: #facc15; font-size: 12px; margin-top: 1px; }
 #tip .v.sm { font-size: 13px; font-weight: 700; line-height: 1.4; max-width: 240px; }
 #tip .sp-lab { display: flex; justify-content: space-between; font-size: 10px; }
 #tip svg { width: 180px; height: 40px; display: block; margin-top: 4px; }
