@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 41;
+  const DATA_V = 42;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -523,6 +523,21 @@
         if (ks.size) return `立地適正化：${ks.has(1) ? '居住' : '都市機能'}誘導区域の中`;
         return yudoCities && code && [code, code.slice(0, 4) + '0', code.slice(0, 3) + '00'].some((c) => yudoCities.has(c)) ? '立地適正化：居住誘導区域の外' : null;
       } },
+    // 都市計画道路（国土数値情報 A55-24 都市計画決定情報の douro。データのある約760市町村だけ: scripts/build_toshikei.py）
+    toshiro: { g: 'land', name: '都市計画道路', chip: '#e879f9', line: true, vec: 'toshikei', layer: 'r', minzoom: 9, legendEl: 'zoneLegend',
+      attr: '都市計画道路・再開発：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
+      paint: { 'line-color': ['case', ['has', 's'], '#facc15', '#e879f9'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 2.5, 16, 5], 'line-opacity': 0.85, 'line-dasharray': [3, 1.5] },
+      legend: '<span class="k"><i class="ln" style="background:#e879f9"></i>都市計画道路</span><span class="k"><i class="ln" style="background:#facc15"></i>駅前広場など</span>' +
+        '<div>ズーム9以上で表示します。市町村・都道府県が都市計画で決めた道路の線（国土数値情報 2024年度、データのある約760市町村だけ。東京都（町田市以外）・横浜市・岡山市などは入っていません）。<b>すでに完成した道路も含みます</b>（整備済みか未着手かはデータにありません）。いま道路が無いところに線が引かれていれば、将来道路ができる予定の場所です。線はおおよそで、正確な位置や事業の予定は各市町村の都市計画の窓口で確認してください。</div>',
+      tip: (p) => `<div class="n">${p.s ? '都市計画で決めた広場（駅前広場など）' : '都市計画道路'}</div><div class="d">${p.n || ''}</div>${p.d ? `<div class="d">決定・変更 ${p.d}</div>` : ''}<div class="d">完成済みの区間も含みます</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>` },
+    // 再開発の手がかり: 都市再生特別地区・高度利用地区・土地区画整理事業（同じく A55-24）
+    saikai: { g: 'land', name: '再開発・区画整理', chip: '#f43f5e', fill: true, vec: 'toshikei', layer: 'a', minzoom: 3, legendEl: 'zoneLegend',
+      outline: ['match', ['get', 'k'], 1, '#be123c', 2, '#c2410c', '#7c3aed'],
+      paint: { 'fill-color': ['match', ['get', 'k'], 1, '#f43f5e', 2, '#fb923c', '#a78bfa'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 12, ['match', ['get', 'k'], 3, 0.2, 0.45]] },
+      legend: '<span class="k"><i style="background:#f43f5e"></i>都市再生特別地区（大規模な再開発で、容積率などを特別に緩めた地区）</span><span class="k"><i style="background:#fb923c"></i>高度利用地区（市街地再開発事業などで高く使うと決めた地区）</span><span class="k"><i style="background:#a78bfa"></i>土地区画整理事業（道路・区画を作り直す事業。終わったものも含む）</span>' +
+        '<div>都市計画で決めた地区（国土数値情報 2024年度、データのある市町村だけ。東京23区は中央区など一部の区だけ）。都市再生特別地区・高度利用地区は駅前の再開発ビルなど、これから・最近の大きな開発の手がかりです。土地区画整理事業は昔に終わったものも多く含みます。工事の時期や進み具合はデータにないので、各市町村の都市計画の窓口や事業の公表資料で確認してください。</div>',
+      tip: (p) => `<div class="n">${p.n || ''}</div><div class="d">${{ 1: '都市再生特別地区', 2: '高度利用地区', 3: '土地区画整理事業' }[p.k]}・${p.c || ''}</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>`,
+      here: (ps) => ps.length ? ps.map((p) => `${{ 1: '都市再生特別地区', 2: '高度利用地区', 3: '土地区画整理事業' }[p.k]}の中${p.n ? `（${p.n}）` : ''}`) : null },
     // 標高（地理院タイル「標高タイル」dem_png をブラウザで色分け: gsidem:// プロトコル）
     relief: { g: 'geo', name: '標高', chip: '#38bdf8', raster: 'gsidem://{z}/{x}/{y}', rmin: 5, rmax: 14, legendEl: 'geoLegend', opacity: 0.7,
       attr: '標高：国土地理院「地理院タイル（標高タイル）」を加工して作成',
@@ -925,7 +940,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'crime', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
     if (p[2] && p[2].startsWith('clim')) {
       const [, v, sc] = p[2].split('.');
       state.metric = 'clim';
@@ -958,7 +973,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」、気象庁「平年値」「〇〇県の気候変動」を加工して作成・スーパーまでの距離は © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」、気象庁「平年値」「〇〇県の気候変動」、各都道府県警察「犯罪オープンデータ」を加工して作成・スーパーまでの距離は © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -1087,6 +1102,12 @@
       colors: ['#7f1d1d', '#dc2626', '#fb923c', '#fde68a', '#e5e7eb', '#93c5fd', '#3b82f6', '#1e3a8a'],
       fmt: (v) => (v > 0 ? '+' : '') + v + '‰',
     },
+    crime: {
+      title: '街頭犯罪（ひったくり・車上ねらい・自転車盗など）人口千人あたり・1年間',
+      stops: [0, 0.3, 0.6, 1, 1.5, 2.5, 4, 7],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c'],
+      fmt: (v) => v + '件',
+    },
     sm: {
       title: 'スーパーまでの距離（人口で重みづけした平均）',
       stops: [0, 0.5, 0.8, 1.2, 1.8, 2.5, 4, 6],
@@ -1201,7 +1222,19 @@
     }
     render();
   });
-  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', 'sm', ...KIDS_KEYS];
+  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', 'sm', 'crime', ...KIDS_KEYS];
+  // ---- 街頭犯罪（窃盗7手口）: 町丁目ごとの件数（scripts/build_crime.py）。「犯罪」を選んだときだけ読む
+  const CRIME_KINDS = ['ひったくり', '車上ねらい', '部品ねらい', '自販機ねらい', '自動車盗', 'オートバイ盗', '自転車盗'];
+  let crimeChome = null, crimeChomeLoading = false;
+  function loadCrimeChome() {
+    if (crimeChome || crimeChomeLoading) return;
+    crimeChomeLoading = true;
+    fetch(`data/crime_chome.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { crimeChome = d; });
+  }
+  // 町丁目名をそろえる（build_crime.py の norm と同じ: 全角→半角、漢数字の丁目→数字、空白・先頭の「大字」「字」を除く）
+  const KANJI_N = '〇一二三四五六七八九';
+  const kan2num = (t) => { if (t === '十') return 10; if (t.includes('十')) { const [a, b] = t.split('十'); return (a ? KANJI_N.indexOf(a) : 1) * 10 + (b ? KANJI_N.indexOf(b) : 0); } return +[...t].map((c) => KANJI_N.indexOf(c)).join(''); };
+  const normChome = (n) => (n || '').normalize('NFKC').replace(/[ 　]/g, '').replace(/([〇一二三四五六七八九十]+)丁目/g, (m, t) => kan2num(t) + '丁目').replace(/^(大字|字)/, '');
   const isStat = () => STAT_KEYS.includes(state.metric);
   // ---- 空き家率の将来（独自試算、scripts/build_vacant_future.py）: 2030〜2050年。2025年以前は2023年の調査結果
   const isVac = () => state.metric === 'vacant';
@@ -1492,6 +1525,7 @@
   let ready = false;
   function render() {
     if (!ready) return;
+    if (state.metric === 'crime') loadCrimeChome();
     const isMesh = showMesh();
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
@@ -1811,6 +1845,7 @@
       (isWork() ? `<div class="note">2025年から${Math.max(state.year, 2030)}年までに、15〜64歳の人数がどれだけ増減するか。全国 ${work ? work.nation.c[workIdx()] : ''}%（15〜64歳の割合は ${work ? work.nation.s[0] + '%→' + work.nation.s[workIdx()] : ''}%）。` +
         '国土数値情報の将来推計人口メッシュ（社人研の推計がもと）を市区町村ごとに合計したもので、働いているかどうかではなく年齢で数えています。割合はマウスを乗せると出ます。</div>' : '') +
       (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
+      (state.metric === 'crime' ? crimeNote() : '') +
       (state.metric === 'sm' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近いスーパー・ショッピングモール（OpenStreetMap に登録されたもの、2026年11月時点）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。OpenStreetMap に載っていないお店は数えていないので、実際より遠く出ることがあります。お店の場所は「暮らし」の「お店」で見られます。</div>' : '') +
       (state.metric === 'er' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近い救急告示病院（2020年）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。離島は海をまたいだ直線距離です。</div>' : '') +
       (state.metric === 'kids' ? '<div class="note">独自試算の目安で、国や自治体の公式の評価ではありません。保育（入れなかった子の割合・定員）、近さ（小学校・小児科）、医療費助成、選ばれているか（子どもの増減・出生率）の4つを、全国の順位（医療費は対象年齢などの点数）で0〜100点にして平均しました。マウスを乗せると内訳が出ます。家賃・治安・教育の質などは入っていません。</div>' : '') +
@@ -1824,6 +1859,13 @@
       (isClim() ? climNote() : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
+  }
+
+  function crimeNote() {
+    const ys = stats && stats.crime ? Object.values(stats.crime.years) : [];
+    const n = ys.length, yr = [...new Set(ys)].sort().join('・');
+    return `<div class="note">都道府県警察が公開している「犯罪オープンデータ」の、ひったくり・車上ねらい・部品ねらい・自動販売機ねらい・自動車盗・オートバイ盗・自転車盗の7つの件数（${yr}年の1年間）を、住んでいる人の数（2025年の推計）千人あたりにしたもの。空き巣・強盗・詐欺などは入っていません。` +
+      `いまは${n}都府県だけで、ほかの県は灰色です。駅前や繁華街は住む人が少なく通う人が多いので、高く出ます。拡大して町丁目にマウスを乗せると、その町丁目の件数が出ます。</div>`;
   }
 
   function climNote() {
@@ -1960,12 +2002,17 @@
     map.setFilter('chome-hover', q ? ['all', ['==', ['get', 'n'], q.n], ['==', ['get', 'm'], q.m]] : ['==', ['get', 'n'], '']);
   }
   // マウスの下の町丁目: 名前と2020年の人口・世帯数（国勢調査の小地域集計）
-  function chomeAt(pt) {
+  function chomeAt(pt, fm) {
     const f = state.chome && map.getZoom() >= CHOME_MINZOOM && map.getLayer('chome-fill') ? map.queryRenderedFeatures(pt, { layers: ['chome-fill'] })[0] : null;
     setChomeHover(f ? f.properties : null);
     if (!f) return '';
     const q = f.properties;
-    return `${q.n}　人口 ${(q.p || 0).toLocaleString('ja-JP')}人・${(q.h || 0).toLocaleString('ja-JP')}世帯（2020年）`;
+    let cr = '';
+    if (state.metric === 'crime' && crimeChome && fm) {
+      const c = fm.properties.code, d = crimeChome[c];
+      if (d) { const yr = stats && stats.crime.muni[c] ? stats.crime.muni[c].y + '年' : ''; cr = `<br>街頭犯罪 ${yr} ${(d[normChome(q.n)] || 0).toLocaleString('ja-JP')}件（この町丁目）`; }
+    }
+    return `${q.n}　人口 ${(q.p || 0).toLocaleString('ja-JP')}人・${(q.h || 0).toLocaleString('ja-JP')}世帯（2020年）${cr}`;
   }
   // この場所の情報（用途地域・立地適正化・学区・地形・標高）。オンにしている面の重ねだけ、吹き出しの下にまとめる
   function hereHtml(e, fm) {
@@ -2048,7 +2095,7 @@
     }
     if (isStat()) {
       const k = state.metric, o = stats && stats[k].muni[p.code];
-      if (!o) return { main: 'データなし', lines: k === 'vacant' ? ['人口1万5千人未満の町村は調査の対象外'] : [] };
+      if (!o) return { main: 'データなし', lines: k === 'vacant' ? ['人口1万5千人未満の町村は調査の対象外'] : k === 'crime' ? ['この都道府県の警察のデータはまだ取り込んでいません'] : [] };
       const lines = [];
       if (o.w) lines.push('区割りが変わったため市全体の値');
       const pf = stats[k].pref[p.pref];
@@ -2093,6 +2140,14 @@
       if (k === 'k_tfr') {
         if (pf != null) lines.push(`${p.pref} ${pf}／全国 1.33`);
         return { main: `出生率 ${o.v.toFixed(2)}`, lines };
+      }
+      if (k === 'crime') {
+        if (o.w) lines.push('区の再編で地図の区と合わないため、市全体の値');
+        lines.push(`${o.y}年の件数 ${o.n.toLocaleString('ja-JP')}件`);
+        const top = o.k.map((n, i) => [n, CRIME_KINDS[i]]).filter(([n]) => n).sort((a, b) => b[0] - a[0]).slice(0, 3);
+        if (top.length) lines.push(top.map(([n, t]) => `${t} ${n.toLocaleString('ja-JP')}`).join('・'));
+        if (pf != null) lines.push(`${p.pref} ${pf}件`);
+        return { main: `人口千人あたり ${o.v}件`, lines };
       }
       if (k === 'sm') {
         lines.push(`1km 以内に住む人 ${o.f}%`, `一番近いスーパー・モールまでの直線距離（全国平均 ${stats.sm.nation}km）`);
@@ -2405,8 +2460,8 @@
       d.lines = d.lines.concat(df ? [`人口集中地区（DID）の中：${df.properties.n}のDID 人口 ${df.properties.p.toLocaleString('ja-JP')}人・${df.properties.d.toLocaleString('ja-JP')}人/km²（2020年）`] : ['人口集中地区（DID）の外']);
     }
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
-    const ch = chomeAt(e.point);
+    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', crime: '街頭犯罪（窃盗7手口）・都道府県警察の犯罪オープンデータ', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const ch = chomeAt(e.point, fm);
     tip.innerHTML = `<div class="n">${title}</div>` + (ch ? `<div class="ch">${ch}</div>` : '') + `<div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
       (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() || isClim() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`) +
