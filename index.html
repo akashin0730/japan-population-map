@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -183,6 +183,7 @@
     <div id="lpLegend"></div>
     <p class="hint">円/㎡。地価公示は2026年1月1日、都道府県地価調査は2026年7月1日の価格です。点にマウスを乗せると、価格の推移が出ます。</p>
   </div>
+  <div id="zoneLegend" class="hint" hidden></div>
 
   <div id="nation">
     <div class="nation-head"><span>全国の人口</span><strong id="nationVal"></strong></div>
@@ -234,6 +235,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
