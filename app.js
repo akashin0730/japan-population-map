@@ -50,7 +50,7 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 38;
+  const DATA_V = 39;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -409,6 +409,17 @@
       paint: { 'circle-radius': rz(2.2, 6), 'circle-color': '#0b1220', 'circle-stroke-color': '#f43f5e', 'circle-stroke-width': 2 }, label: 11,
       legend: '<span class="k"><i style="background:#0b1220;box-shadow:0 0 0 2px #f43f5e"></i>2021〜2023年になくなった学校</span><div>国土数値情報の学校の 2021年と2023年を比べて、2023年に見当たらない小・中・高校（統合・閉校など）。すぐ近くに同じ種類の学校があるもの（名前やコードの付け直し）は除いています。</div>',
       tip: (p) => `<div class="n">${p.n}</div><div class="d">2021〜2023年になくなった${{ e: '小学校', j: '中学校', g: '義務教育学校', h: '高校' }[p.k]}（統合・閉校など）</div><div class="d">${p.a}</div><div class="d">出典：国土数値情報（学校 2021年・2023年の比較）</div>` },
+    // 小学校区・中学校区（国土数値情報 A27-23・A32-23、令和5年度。商用不可などの市区町村は除く: scripts/build_gakku.py）
+    gakku: { g: 'life', name: '小学校区', chip: '#38bdf8', fill: true, vec: 'gakku', layer: 'e', labelLayer: 'el', minzoom: 11, label: 12.5, outline: '#0284c7',
+      attr: '小学校区・中学校区：国土交通省「国土数値情報（小学校区・中学校区データ）」を加工して作成',
+      paint: { 'fill-color': ['match', ['get', 'c'], 0, '#38bdf8', 1, '#a78bfa', 2, '#34d399', 3, '#fbbf24', 4, '#f472b6', '#fb923c'], 'fill-opacity': 0.2 },
+      legend: '<div>拡大（ズーム11以上）すると表示します。公立小学校の通学区域（2023年度、国土数値情報）。色は隣と区別するためだけのものです。市区町村の利用条件で商用利用ができない所（熊谷市・所沢市・春日部市・草加市・小田原市・甲府市・一宮市・豊川市・宇治市・岸和田市・伊丹市・宮崎市など28市町村）と、データが公開されていない市町村は載せていません。学区は変わることがあり、境界はおおよそです。正確な学区は各市区町村の教育委員会で確認してください。</div>',
+      here: (ps) => ps[0] && `小学校区：${ps[0].n}` },
+    gakkuj: { g: 'life', name: '中学校区', chip: '#a78bfa', fill: true, vec: 'gakku', layer: 'j', labelLayer: 'jl', minzoom: 11, label: 11.5, outline: '#7c3aed',
+      attr: '小学校区・中学校区：国土交通省「国土数値情報（小学校区・中学校区データ）」を加工して作成',
+      paint: { 'fill-color': ['match', ['get', 'c'], 0, '#38bdf8', 1, '#a78bfa', 2, '#34d399', 3, '#fbbf24', 4, '#f472b6', '#fb923c'], 'fill-opacity': 0.2 },
+      legend: '<div>拡大（ズーム11以上）すると表示します。公立中学校の通学区域（2023年度、国土数値情報）。載せていない市区町村と注意は小学校区と同じです。</div>',
+      here: (ps) => ps[0] && `中学校区：${ps[0].n}` },
     pax: { g: 'life', name: '駅の乗降客数', chip: '#facc15', src: 'passengers', attr: ATTR_KSJ('駅別乗降客数（2024年度）'), minzoom: 0,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['interpolate', ['linear'], ['sqrt', ['get', 'v']], 0, 0.8, 1000, 14], 12, ['interpolate', ['linear'], ['sqrt', ['get', 'v']], 0, 2.5, 1000, 24]],
         'circle-color': ['case', ['!', ['has', 'p2019']], '#facc15', ['<', ['get', 'v'], ['*', 0.85, ['get', 'p2019']]], '#f97316', ['>', ['get', 'v'], ['*', 1.05, ['get', 'p2019']]], '#4ade80', '#facc15'],
@@ -482,8 +493,157 @@
         '<div>拡大（ズーム8以上）すると表示します。都市計画で決められた13種類の用途地域（2022〜2024年時点、1,214市区町村）。色のないところは用途地域の指定がない場所（市街化調整区域・都市計画区域の外など）か、データのない市町村です。範囲はおおよそで、建築や不動産の手続きには使えません。正確な情報は各市区町村の都市計画の窓口で確認してください。指標を「白地図」にすると見やすくなります。</div>',
       tip: (p) => { const z = ZONES[p.c - 1] || { n: '用途地域', d: '' };
         return `<div class="n">${z.n}</div><div class="d">${z.d}</div>` + (p.f || p.b ? `<div class="d">容積率 ${p.f || '—'}%・建ぺい率 ${p.b || '—'}%</div>` : '') +
-          '<div class="d">範囲はおおよそです（2022〜2024年時点）</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>'; } },
+          '<div class="d">範囲はおおよそです（2022〜2024年時点）</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>'; },
+      here: (ps) => { const p = ps[0], z = p && ZONES[p.c - 1]; return z && `用途地域：${z.n}${p.f || p.b ? `（容積率 ${p.f || '—'}%・建ぺい率 ${p.b || '—'}%）` : ''}`; } },
+    // 立地適正化計画（国土数値情報 A55-24 都市計画決定情報の ritteki。データのある市町村だけ: scripts/build_yudo.py）
+    yudo: { g: 'land', name: '居住誘導区域', chip: '#22c55e', fill: true, vec: 'yudo', layer: 'y', minzoom: 3, legendEl: 'zoneLegend', outline: ['match', ['get', 'k'], 1, '#15803d', '#c2410c'],
+      attr: '立地適正化計画：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
+      paint: { 'fill-color': ['match', ['get', 'k'], 1, '#22c55e', '#f97316'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 12, ['match', ['get', 'k'], 1, 0.28, 0.4]] },
+      legend: () => '<span class="k"><i style="background:#22c55e"></i>居住誘導区域（人口を集めて住む場所として保つ区域）</span><span class="k"><i style="background:#f97316"></i>都市機能誘導区域（病院・お店・役所などを集める区域）</span>' +
+        `<div>市町村の「立地適正化計画」で決めた区域（国土数値情報 2024年度、データのある${yudoCities ? yudoCities.size.toLocaleString('ja-JP') + '市町村' : '市町村'}だけ。計画を作った市町村のすべてではありません）。居住誘導区域の外では、将来、住宅の開発に届け出が要り、公共サービスも区域の中に集められていく方向です。区域はおおよそで、変更されることがあります。正確な区域は各市町村の都市計画の窓口で確認してください。</div>`,
+      here: (ps, code) => {
+        const ks = new Set(ps.map((p) => p.k));
+        if (ks.has(1) && ks.has(2)) return '立地適正化：居住誘導区域・都市機能誘導区域の中';
+        if (ks.size) return `立地適正化：${ks.has(1) ? '居住' : '都市機能'}誘導区域の中`;
+        return yudoCities && code && [code, code.slice(0, 4) + '0', code.slice(0, 3) + '00'].some((c) => yudoCities.has(c)) ? '立地適正化：居住誘導区域の外' : null;
+      } },
+    // 標高（地理院タイル「標高タイル」dem_png をブラウザで色分け: gsidem:// プロトコル）
+    relief: { g: 'geo', name: '標高', chip: '#38bdf8', raster: 'gsidem://{z}/{x}/{y}', rmin: 5, rmax: 14, legendEl: 'geoLegend', opacity: 0.7,
+      attr: '標高：国土地理院「地理院タイル（標高タイル）」を加工して作成',
+      legend: () => ELEV_STEPS.map(([, c, l]) => `<span class="k"><i style="background:${c}"></i>${l}</span>`).join('') +
+        '<div>国土地理院の標高タイル（5m・10m の数値標高モデル）を色分けしたもの。マウスを乗せると、その場所の標高（海面からの高さ）が出ます。川の近くの低い土地や海抜ゼロメートル地帯は、洪水・高潮の水がたまりやすい場所です。</div>' },
+    // 地形分類（自然地形）: 国土地理院の GeoJSON タイルを、見えている範囲だけ読む（ensureLandform）
+    lf: { g: 'geo', name: '地形分類', chip: '#ffaa00', custom: true, ensure: (on) => ensureLandform(on), legendEl: 'geoLegend', layerFill: true,
+      legend: () => lfLegend(),
+      here: (ps) => { const t = ps[0] && lfTable && lfTable[ps[0].i]; return t && [`地形：${t[0]}`, ...(t[3] ? [`<span class="sm">${t[3]}</span>`] : [])]; } },
+    // バス路線・バス停（国土数値情報 N07-22・P11-22、令和4年度、CC BY 4.0: scripts/build_bus.py）
+    bus: { g: 'tr', name: 'バス', chip: '#22c55e', line: true, vec: 'bus', layer: 'r', minzoom: 10, legendEl: 'busLegend',
+      attr: 'バス：国土交通省「国土数値情報（バスルート・バス停留所データ 2022年度）」を加工して作成',
+      paint: { 'line-color': '#16a34a', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 13, 2.2, 16, 3.5], 'line-opacity': 0.9 },
+      legend: '<span class="k"><i class="ln" style="background:#22c55e"></i>バス路線</span><span class="k"><i style="background:#22c55e"></i>民間の路線バス</span><span class="k"><i style="background:#38bdf8"></i>公営バス</span><span class="k"><i style="background:#facc15"></i>コミュニティバス</span><span class="k"><i style="background:#f472b6"></i>デマンド・そのほか</span>' +
+        '<div>路線はズーム10以上、バス停はズーム12以上で表示します。2022年度の国土数値情報で、その後の廃止・新設は入っていません。バス停の円が大きいほど、通る系統が多い停留所です（1日の本数はデータにありません）。</div>',
+      tip: (p) => `<div class="n">バス路線</div><div class="d">${p.o || ''}</div><div class="d">出典：国土数値情報（バスルート 2022年度）</div>` },
+    busstop: { g: 'none', with: 'bus', name: 'バス停', vec: 'bus', layer: 's', minzoom: 12, label: 15,
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, ['interpolate', ['linear'], ['get', 'c'], 1, 1.5, 10, 3.5], 16, ['interpolate', ['linear'], ['get', 'c'], 1, 4, 10, 9]],
+        'circle-color': ['match', ['get', 't'], 1, '#22c55e', 2, '#38bdf8', 3, '#facc15', '#f472b6'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 },
+      tip: (p) => `<div class="n">${p.n}（バス停）</div><div class="d">${{ 1: '民間の路線バス', 2: '公営バス', 3: 'コミュニティバス', 4: 'デマンドバス' }[p.t] || 'バス'}・${p.o}</div>` +
+        (p.r ? `<div class="d">系統 ${p.c}：${p.r}${p.c > 6 ? ' など' : ''}</div>` : '') + '<div class="d">出典：国土数値情報（バス停留所 2022年度）</div>' },
   };
+  // ---- 立地適正化: データのある市町村（区域の外にいることを言えるのはこの市町村だけ）
+  let yudoCities = null;
+  PTS.yudo.onload = () => fetch(`data/yudo_cities.json?v=${DATA_V}`).then((r) => r.json()).then((a) => { yudoCities = new Set(a); ensurePts(); });
+
+  // ---- 標高: 地理院タイル「標高タイル」(dem_png, z0–14) を読んで、自分の色で塗る。マウスの位置の標高も同じタイルから読む
+  // dem_png の値: x = R·2^16 + G·2^8 + B、x < 2^23 なら x·0.01m、x = 2^23 はデータなし（海など）、x > 2^23 なら (x − 2^24)·0.01m
+  const ELEV_STEPS = [[-1e9, '#1e3a8a', '0m未満'], [0, '#2563eb', '0〜2m'], [2, '#38bdf8', '2〜5m'], [5, '#5eead4', '5〜10m'], [10, '#86efac', '10〜20m'],
+    [20, '#d9f99d', '20〜50m'], [50, '#fde68a', '50〜100m'], [100, '#fbbf24', '100〜200m'], [200, '#f97316', '200〜500m'], [500, '#c2410c', '500〜1000m'], [1000, '#7c2d12', '1000m以上']];
+  const ELEV_RGB = ELEV_STEPS.map(([v, c]) => [v, [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))]);
+  const demCache = new Map(), demDone = new Map();
+  function demTile(z, x, y) {
+    const key = `${z}/${x}/${y}`;
+    if (!demCache.has(key)) {
+      if (demCache.size > 400) { const old = demCache.keys().next().value; demCache.delete(old); demDone.delete(old); }
+      demCache.set(key, fetch(`https://cyberjapandata.gsi.go.jp/xyz/dem_png/${key}.png`).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? createImageBitmap(b) : null)).then((img) => {
+        if (!img) return null;
+        const ctx = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
+        for (let i = 0; i < 65536; i++) {
+          const v = d[i * 4] * 65536 + d[i * 4 + 1] * 256 + d[i * 4 + 2];
+          h[i] = v === 8388608 ? NaN : (v < 8388608 ? v : v - 16777216) * 0.01;
+        }
+        return h;
+      }).catch(() => null).then((h) => { demDone.set(key, h); return h; }));
+    }
+    return demCache.get(key);
+  }
+  maplibregl.addProtocol('gsidem', async (params) => {
+    const [z, x, y] = params.url.slice('gsidem://'.length).split('/').map(Number);
+    const h = await demTile(z, x, y);
+    const c = new OffscreenCanvas(256, 256), ctx = c.getContext('2d'), im = ctx.createImageData(256, 256);
+    if (h) for (let i = 0; i < 65536; i++) {
+      const v = h[i];
+      if (Number.isNaN(v)) continue;
+      let col = ELEV_RGB[0][1];
+      for (const [s, rgb] of ELEV_RGB) { if (v >= s) col = rgb; else break; }
+      im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+    return { data: await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+  });
+  // マウスの位置の標高（z14 のタイル。まだ読んでいなければ読み始めて undefined を返す）
+  function elevAt(ll) {
+    const z = 14, n = 2 ** z, x = (ll.lng + 180) / 360 * n;
+    const s = Math.sin(ll.lat * Math.PI / 180), y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    const key = `${z}/${Math.floor(x)}/${Math.floor(y)}`;
+    if (!demDone.has(key)) {
+      demTile(z, Math.floor(x), Math.floor(y)).then(() => { const el = document.getElementById('elevLine'); if (el && el.dataset.k === key) el.textContent = elevText(elevAt(ll)); });
+      return { key };
+    }
+    const h = demDone.get(key);
+    return { key, v: h ? h[Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)] : NaN };
+  }
+  const elevText = (r) => r.v === undefined ? '標高：読み込み中…' : Number.isNaN(r.v) ? '標高：データなし（海・湖など）' : `標高：約${r.v < 10 ? r.v.toFixed(1) : Math.round(r.v)}m`;
+
+  // ---- 地形分類（自然地形）: 国土地理院「地形分類」ベクトルタイル提供実験の GeoJSON タイル（z5–16、地理院コンテンツ利用規約）
+  // 見えている範囲のタイルだけを読み、1つの GeoJSON ソースにまとめる。z14 の「詳細版」がない場所は z13 の「地域版」を使う
+  // 名前・色・成り立ち・災害リスクの説明は data/landform.json（国土地理院の style.js から作成）
+  let lfTable = null, lfCode = null, lfSeq = 0;
+  const lfTiles = new Map();
+  const LF_MINZOOM = 8;
+  function lfTile(z, x, y) {
+    const key = `${z}/${x}/${y}`;
+    if (!lfTiles.has(key)) {
+      if (lfTiles.size > 200) lfTiles.delete(lfTiles.keys().next().value);
+      lfTiles.set(key, fetch(`https://cyberjapandata.gsi.go.jp/xyz/experimental_landformclassification1/${key}.geojson`)
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+          const fs = j ? j.features.filter((f) => f.geometry && lfCode.has(+f.properties.code)) : [];
+          if (!fs.length && z >= 14) return lfTile(13, x >> 1, y >> 1).then((p) => ({ ...p, parent: `13/${x >> 1}/${y >> 1}` }));
+          for (const f of fs) { const i = lfCode.get(+f.properties.code); f.properties = { i, col: lfTable[i][1] }; }
+          return { fs };
+        }));
+    }
+    return lfTiles.get(key);
+  }
+  function updLandform() {
+    if (!lfTable || !state.infra.includes('lf') || !map.getSource('lf')) return;
+    const zoom = map.getZoom();
+    if (zoom < LF_MINZOOM) { map.getSource('lf').setData({ type: 'FeatureCollection', features: [] }); return; }
+    const z = Math.min(14, Math.floor(zoom)), n = 2 ** z, b = map.getBounds();
+    const tx = (lng) => Math.floor((lng + 180) / 360 * n);
+    const ty = (lat) => { const s = Math.sin(lat * Math.PI / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
+    const keys = [];
+    for (let x = tx(b.getWest()); x <= tx(b.getEast()); x++) for (let y = ty(b.getNorth()); y <= ty(b.getSouth()); y++) keys.push([x, y]);
+    if (keys.length > 40) return;
+    const seq = ++lfSeq;
+    Promise.all(keys.map(([x, y]) => lfTile(z, x, y))).then((rs) => {
+      if (seq !== lfSeq) return;
+      const seen = new Set(), feats = [];
+      for (const r of rs) { if (r.parent) { if (seen.has(r.parent)) continue; seen.add(r.parent); } feats.push(...r.fs); }
+      map.getSource('lf').setData({ type: 'FeatureCollection', features: feats });
+    });
+  }
+  function ensureLandform(on) {
+    if (on && !map.getSource('lf')) {
+      map.addSource('lf', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: '地形分類：国土地理院「地形分類（自然地形）」ベクトルタイル' });
+      map.addLayer({ id: 'lf-pt', type: 'fill', source: 'lf', paint: { 'fill-color': ['get', 'col'], 'fill-opacity': 0.6 } }, map.getLayer('relief-pt') ? 'relief-pt' : 'muni-hover');
+      fetch(`data/landform.json?v=${DATA_V}`).then((r) => r.json()).then((j) => {
+        lfTable = j.t; lfCode = new Map();
+        j.t.forEach((t, i) => t[4].forEach((c) => lfCode.set(c, i)));
+        updLandform(); ensurePts();
+      });
+      map.on('moveend', updLandform);
+    }
+    if (map.getLayer('lf-pt')) map.setLayoutProperty('lf-pt', 'visibility', on ? 'visible' : 'none');
+    if (on) updLandform();
+  }
+  // 凡例は、住まい選びでよく見るものだけ（ほかはマウスを乗せると名前が出る）
+  const LF_LEGEND = ['台地･段丘', '山地斜面等', '扇状地', '自然堤防', '氾濫平野・海岸平野', '後背低地･湿地', '旧河道', '凹地・浅い谷', '砂州・砂丘', '盛土地･埋立地', '切土地', '干拓地', '崖･段丘崖', '地すべり地形', '低地'];
+  function lfLegend() {
+    const items = lfTable ? LF_LEGEND.map((n) => lfTable.find((t) => t[0] === n)).filter(Boolean).map((t) => `<span class="k"><i style="background:${t[1]}"></i>${t[0]}</span>`).join('') : '';
+    return items + `<div>ズーム${LF_MINZOOM}以上で表示します。国土地理院の地形分類（自然地形）で、拡大すると主な平野では細かい分類（詳細版）になります。マウスを乗せると、その地形の災害のリスクの説明が出ます。台地・段丘は地盤が良く水害に強い一方、旧河道・後背低地・盛土地・埋立地などは浸水や地震の揺れ・液状化に注意が必要な土地です。調べた時点の地形で、細かな造成は反映されていないことがあります。</div>`;
+  }
+
   // ---- 原発: 状態ごとの合計と「再稼働したら」（止まっている既設の炉をすべて動かした場合の独自試算、稼働率80%）
   const NPP_S = { run: '再稼働済み（稼働中）', ok: '審査に合格・まだ動いていない', rv: '審査中', na: '審査の申請をしていない' };
   const NPP_AREAS = ['北海道', '東北', '東京', '中部', '北陸', '関西', '中国', '四国', '九州'];
@@ -591,32 +751,37 @@
   const ptsLoaded = new Set();
   function ensurePts() {
     for (const [k, o] of Object.entries(PTS)) {
-      if (o.custom) { ensurePArea(state.infra.includes(k)); continue; }
+      if (o.custom) { (o.ensure || ensurePArea)(state.infra.includes(k)); continue; }
       const on = state.infra.includes(k);
       const on2 = o.with ? state.infra.includes(o.with) : on;
       if (on2 && !ptsLoaded.has(k)) {
+        if (o.onload) o.onload();
         if (o.raster) {
           map.addSource(k, { type: 'raster', tiles: [o.raster], tileSize: 256, minzoom: o.rmin, maxzoom: o.rmax, attribution: o.attr });
-          map.addLayer({ id: k + '-pt', type: 'raster', source: k, paint: { 'raster-opacity': 0.75 } }, 'muni-hover');
+          // ほかの面・線の重ね（用途地域・学区など）より下に置く
+          const below = map.getStyle().layers.map((l) => l.id).find((id) => id === 'lf-pt' || /-(pt|ol)$/.test(id) && PTS[id.slice(0, -3)] && (PTS[id.slice(0, -3)].fill || PTS[id.slice(0, -3)].line)) || 'muni-hover';
+          map.addLayer({ id: k + '-pt', type: 'raster', source: k, paint: { 'raster-opacity': o.opacity || 0.75 } }, below);
           ptsLoaded.add(k);
           continue;
         }
-        if (o.vec) map.addSource(k, { type: 'vector', url: tiles(o.vec), attribution: o.attr });
+        if (o.vec) map.addSource(k, { type: 'vector', url: tiles(o.vec), ...(o.attr ? { attribution: o.attr } : {}) });
         else map.addSource(k, { type: 'geojson', data: `data/${o.src}.geojson?v=${DATA_V}`, ...(o.attr ? { attribution: o.attr } : {}) });
         const sl = o.vec ? { 'source-layer': o.layer } : {};
-        if (o.fill) map.addLayer({ id: k + '-pt', type: 'fill', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint }, 'muni-hover');
+        if (o.outline) map.addLayer({ id: k + '-ol', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0,
+          paint: { 'line-color': o.outline, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 14, 1.8], 'line-opacity': 0.9 } }, 'muni-hover');
+        if (o.fill) map.addLayer({ id: k + '-pt', type: 'fill', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint }, o.outline ? k + '-ol' : 'muni-hover');
         else if (o.line) map.addLayer({ id: k + '-pt', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) }, 'muni-hover');
         else map.addLayer({ id: k + '-pt', type: 'circle', source: k, ...sl, minzoom: o.minzoom || 0, paint: o.paint, ...(o.layout ? { layout: o.layout } : {}) });
-        if (o.label != null) map.addLayer({ id: k + '-label', type: 'symbol', source: k, ...sl, minzoom: o.label,
+        if (o.label != null) map.addLayer({ id: k + '-label', type: 'symbol', source: k, ...(o.labelLayer ? { 'source-layer': o.labelLayer } : sl), minzoom: o.label,
           layout: { 'text-field': o.labelText || ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, ...(o.line ? { 'symbol-placement': 'line' } : {}) },
           paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0b1220', 'text-halo-width': 1.2 } });
         ptsLoaded.add(k);
       }
       if (!ptsLoaded.has(k)) continue;
-      for (const id of [k + '-pt', k + '-label']) {
+      for (const id of [k + '-pt', k + '-ol', k + '-label']) {
         if (!map.getLayer(id)) continue;
         map.setLayoutProperty(id, 'visibility', on2 ? 'visible' : 'none');
-        if (on2 && !o.line && !o.fill) map.moveLayer(id);
+        if (on2 && !o.line && !o.fill && !o.raster) map.moveLayer(id);
       }
       if (map.getLayer(k + '-label')) {
         map.setPaintProperty(k + '-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
@@ -624,11 +789,12 @@
       }
     }
     // 凡例: legendEl があるもの（用途地域）はそのボタンの行の下に、ほかは ptsLegend にまとめる
+    const byEl = {};
     for (const [k, o] of Object.entries(PTS)) if (o.legendEl) {
-      const el = $(o.legendEl), on = state.infra.includes(k);
-      el.hidden = !on;
-      if (on) el.innerHTML = `<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`;
+      byEl[o.legendEl] = byEl[o.legendEl] || [];
+      if (state.infra.includes(k)) byEl[o.legendEl].push(`<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`);
     }
+    for (const [id, hs] of Object.entries(byEl)) { $(id).hidden = !hs.length; $(id).innerHTML = hs.join(''); }
     const leg = Object.entries(PTS).filter(([k, o]) => state.infra.includes(k) && o.legend && !o.legendEl);
     $('ptsLegend').hidden = !leg.length;
     $('ptsLegend').innerHTML = leg.map(([k, o]) => `<div class="pl"><b>${o.name}</b> ${typeof o.legend === 'function' ? o.legend() : o.legend}</div>`).join('');
@@ -645,12 +811,12 @@
     { id: 'dc', name: 'データセンター', color: '#ec4899' },
     { id: 'golf', name: 'ゴルフ場', color: '#84cc16' },
     { id: 'camp', name: 'キャンプ場', color: '#f59e0b' },
-    ...Object.entries(PTS).filter(([, o]) => o.g !== 'none').map(([id, o]) => ({ id, name: o.name, color: o.chip, line: o.line, fill: o.fill, g: o.g })),
+    ...Object.entries(PTS).filter(([, o]) => o.g !== 'none').map(([id, o]) => ({ id, name: o.name, color: o.chip, line: o.line, fill: o.fill, area: o.raster || o.layerFill, g: o.g })),
   ];
   const INFRA_LINE_MIN = 11;
   const BRIDGE_ROAD = [2703, 2713, 2723], TUNNEL_ROAD = [2704, 2714, 2724];
   let infraLoaded = false;
-  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label', 'golf-pt', 'camp-pt', ...Object.keys(PTS).filter((k) => !PTS[k].raster).map((k) => k + '-pt')].filter((id) => map.getLayer(id));
+  const infraLayers = () => ['inf-bridge-road', 'inf-bridge-rail', 'inf-tunnel-road', 'inf-tunnel-rail', 'inf-pt', 'inf-pt-label', 'dc-pt', 'dc-label', 'golf-pt', 'camp-pt', ...Object.keys(PTS).filter((k) => !PTS[k].raster && !PTS[k].fill && !PTS[k].custom).map((k) => k + '-pt')].filter((id) => map.getLayer(id));
   function ensureInfra() {
     if (!state.infra.length && !infraLoaded) return;
     if (!infraLoaded) {
@@ -743,7 +909,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
     if (p[2] && p[2].startsWith('clim')) {
       const [, v, sc] = p[2].split('.');
       state.metric = 'clim';
@@ -776,7 +942,7 @@
   maplibregl.addProtocol('pmtiles', protocol.tile);
   const tiles = (n) => 'pmtiles://' + new URL('tiles/' + n + '.pmtiles', location.href).href;
 
-  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」、気象庁「平年値」「〇〇県の気候変動」を加工して作成';
+  const ATTR = '出典：総務省「国勢調査」「主要財政指標一覧」「住宅・土地統計調査」「住民基本台帳に基づく人口、人口動態及び世帯数」、こども家庭庁「保育所等関連状況取りまとめ」「こどもに係る医療費の助成についての調査」、厚生労働省「人口動態保健所・市区町村別統計」、国土交通省「建築着工統計調査」「国土数値情報（行政区域・将来推計人口メッシュ・学校・医療機関）」、気象庁「平年値」「〇〇県の気候変動」を加工して作成・スーパーまでの距離は © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
   const map = new maplibregl.Map({
     container: 'map',
     center: view ? view.center : (window.innerWidth <= 640 ? [137.0, 35.2] : [134.5, 37.2]),
@@ -905,6 +1071,12 @@
       colors: ['#7f1d1d', '#dc2626', '#fb923c', '#fde68a', '#e5e7eb', '#93c5fd', '#3b82f6', '#1e3a8a'],
       fmt: (v) => (v > 0 ? '+' : '') + v + '‰',
     },
+    sm: {
+      title: 'スーパーまでの距離（人口で重みづけした平均）',
+      stops: [0, 0.5, 0.8, 1.2, 1.8, 2.5, 4, 6],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c'],
+      fmt: (v) => v + 'km',
+    },
     er: {
       title: '救急病院までの距離（人口で重みづけした平均）',
       stops: [0, 2, 3, 5, 7, 10, 15, 25],
@@ -1013,7 +1185,7 @@
     }
     render();
   });
-  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', ...KIDS_KEYS];
+  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', 'sm', ...KIDS_KEYS];
   const isStat = () => STAT_KEYS.includes(state.metric);
   // ---- 空き家率の将来（独自試算、scripts/build_vacant_future.py）: 2030〜2050年。2025年以前は2023年の調査結果
   const isVac = () => state.metric === 'vacant';
@@ -1376,20 +1548,21 @@
   }
   trBox.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
-    if (!b) return;
+    if (!b || b.dataset.pts) return;
     const v = b.dataset.v;
     state.transport = state.transport.includes(v) ? state.transport.filter((x) => x !== v) : [...state.transport, v];
     syncUI(); render();
   });
 
   const infBox = $('infra');
-  const chipBoxes = { life: $('lifeChips'), ind: $('indChips'), sport: $('sportChips') };
+  const chipBoxes = { life: $('lifeChips'), ind: $('indChips'), sport: $('sportChips'), geo: $('geoChips') };
   for (const it of INFRA) {
     const b = document.createElement('button');
     b.dataset.v = it.id;
-    b.innerHTML = `<i class="${it.line ? 'ln' : it.fill ? 'fl' : 'pt'}" style="background:${it.fill ? 'linear-gradient(90deg,#00995c 0 33%,#fff176 33% 66%,#e53935 66%)' : it.color}"></i>${it.name}`;
+    b.innerHTML = `<i class="${it.line ? 'ln' : it.fill || it.area ? 'fl' : 'pt'}" style="background:${it.id === 'zone' ? 'linear-gradient(90deg,#00995c 0 33%,#fff176 33% 66%,#e53935 66%)' : it.id === 'relief' ? 'linear-gradient(90deg,#2563eb,#86efac,#fbbf24,#c2410c)' : it.id === 'yudo' ? 'linear-gradient(90deg,#22c55e 0 60%,#f97316 60%)' : it.color}"></i>${it.name}`;
     // 用途地域は「土地」の行（地価と同じ行）に置く。地価ボタンがあるので行ごとのクリックは使わない
-    if (it.g === 'land') { $('land').appendChild(b); b.addEventListener('click', () => infBox.dispatchEvent(new CustomEvent('chip', { detail: b }))); continue; }
+    // バスは「交通」の行に置く（交通の行のクリックは data-pts のボタンを無視する）
+    if (it.g === 'land' || it.g === 'tr') { b.dataset.pts = '1'; $(it.g === 'land' ? 'land' : 'transport').appendChild(b); b.addEventListener('click', () => infBox.dispatchEvent(new CustomEvent('chip', { detail: b }))); continue; }
     (chipBoxes[it.g] || infBox).appendChild(b);
   }
   for (const box of Object.values(chipBoxes)) box.parentElement.hidden = !box.children.length;
@@ -1475,7 +1648,7 @@
     $('lp').setAttribute('aria-pressed', String(state.lp));
     $('labels').setAttribute('aria-pressed', String(state.labels));
     $('chome').setAttribute('aria-pressed', String(state.chome));
-    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button, #sportChips button, #land button[data-v]')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
+    for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button, #sportChips button, #geoChips button, #land button[data-v], #transport button[data-pts]')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
     const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
     $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
     $('oldhouse').setAttribute('aria-pressed', String(isOld()));
@@ -1508,7 +1681,7 @@
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids())));
     }
     for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
-    for (const b of $('transport').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
+    for (const b of $('transport').querySelectorAll('button:not([data-pts])')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
   }
 
   function setYear(y) {
@@ -1618,6 +1791,7 @@
       (isWork() ? `<div class="note">2025年から${Math.max(state.year, 2030)}年までに、15〜64歳の人数がどれだけ増減するか。全国 ${work ? work.nation.c[workIdx()] : ''}%（15〜64歳の割合は ${work ? work.nation.s[0] + '%→' + work.nation.s[workIdx()] : ''}%）。` +
         '国土数値情報の将来推計人口メッシュ（社人研の推計がもと）を市区町村ごとに合計したもので、働いているかどうかではなく年齢で数えています。割合はマウスを乗せると出ます。</div>' : '') +
       (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
+      (state.metric === 'sm' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近いスーパー・ショッピングモール（OpenStreetMap に登録されたもの、2026年11月時点）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。OpenStreetMap に載っていないお店は数えていないので、実際より遠く出ることがあります。お店の場所は「暮らし」の「お店」で見られます。</div>' : '') +
       (state.metric === 'er' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近い救急告示病院（2020年）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。離島は海をまたいだ直線距離です。</div>' : '') +
       (state.metric === 'kids' ? '<div class="note">独自試算の目安で、国や自治体の公式の評価ではありません。保育（入れなかった子の割合・定員）、近さ（小学校・小児科）、医療費助成、選ばれているか（子どもの増減・出生率）の4つを、全国の順位（医療費は対象年齢などの点数）で0〜100点にして平均しました。マウスを乗せると内訳が出ます。家賃・治安・教育の質などは入っていません。</div>' : '') +
       (state.metric === 'k_hoiku' ? '<div class="note">2026年4月1日時点。待機児童に、育児休業中・特定の園だけ希望・求職活動を休んでいる人（いわゆる隠れ待機児童）を足して、申込者数で割ったもの。濃い青は0人の町です。政令市の区は市全体の値。</div>' : '') +
@@ -1773,6 +1947,18 @@
     const q = f.properties;
     return `${q.n}　人口 ${(q.p || 0).toLocaleString('ja-JP')}人・${(q.h || 0).toLocaleString('ja-JP')}世帯（2020年）`;
   }
+  // この場所の情報（用途地域・立地適正化・学区・地形・標高）。オンにしている面の重ねだけ、吹き出しの下にまとめる
+  function hereHtml(e, fm) {
+    const lines = [];
+    const code = fm && fm.properties.code;
+    for (const [k, o] of Object.entries(PTS)) {
+      if (!o.here || !state.infra.includes(k) || !map.getLayer(k + '-pt') || map.getZoom() < (o.minzoom || 0)) continue;
+      const l = o.here(map.queryRenderedFeatures(e.point, { layers: [k + '-pt'] }).map((f) => f.properties), code);
+      if (l) lines.push(...[].concat(l));
+    }
+    if (state.infra.includes('relief')) { const r = elevAt(e.lngLat); lines.push(`<span id="elevLine" data-k="${r.key}">${elevText(r)}</span>`); }
+    return lines.length ? `<div class="here">${lines.map((l) => `<div class="d">${l}</div>`).join('')}</div>` : '';
+  }
   function hideTip() {
     setChomeHover(null);
     tip.hidden = true;
@@ -1887,6 +2073,10 @@
       if (k === 'k_tfr') {
         if (pf != null) lines.push(`${p.pref} ${pf}／全国 1.33`);
         return { main: `出生率 ${o.v.toFixed(2)}`, lines };
+      }
+      if (k === 'sm') {
+        lines.push(`1km 以内に住む人 ${o.f}%`, `一番近いスーパー・モールまでの直線距離（全国平均 ${stats.sm.nation}km）`);
+        return { main: `平均 ${o.v}km`, lines };
       }
       if (k === 'er') {
         lines.push(`10km より遠くに住む人 ${o.f}%`, '一番近い救急告示病院までの直線距離');
@@ -2170,11 +2360,12 @@
       d.lines = d.lines.concat(df ? [`人口集中地区（DID）の中：${df.properties.n}のDID 人口 ${df.properties.p.toLocaleString('ja-JP')}人・${df.properties.d.toLocaleString('ja-JP')}人/km²（2020年）`] : ['人口集中地区（DID）の外']);
     }
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     const ch = chomeAt(e.point);
     tip.innerHTML = `<div class="n">${title}</div>` + (ch ? `<div class="ch">${ch}</div>` : '') + `<div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
-      (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() || isClim() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
+      (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() || isClim() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`) +
+      hereHtml(e, fm);
     tip.hidden = false;
     const r = map.getContainer().getBoundingClientRect();
     const x = Math.min(e.point.x + 14, r.width - tip.offsetWidth - 8);

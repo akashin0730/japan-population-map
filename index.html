@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -58,7 +58,7 @@
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
       <button data-v="build" title="その年に工事が始まった建物の床面積（建築着工統計、市区町村別・用途別）">建築着工</button>
-      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="blank" title="色分けなしの白地図">白地図</button>
+      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="blank" title="色分けなしの白地図">白地図</button>
     </div>
   </div>
 
@@ -125,10 +125,17 @@
   <div id="hzLegend"></div>
 
   <div class="hz">
+    <span class="label">地形</span>
+    <div class="chips" id="geoChips" aria-label="標高・地形分類を重ねる"></div>
+  </div>
+  <div id="geoLegend" class="hint" hidden></div>
+
+  <div class="hz">
     <span class="label">交通</span>
     <div class="chips tr" id="transport" aria-label="鉄道・道路・人口集中地区を重ねる"></div>
   </div>
   <div id="trLegend" class="hint" hidden></div>
+  <div id="busLegend" class="hint" hidden></div>
 
   <div class="hz">
     <span class="label">地図</span>
@@ -223,6 +230,8 @@
     <p>「ゴルフ場」は、国土数値情報の土地利用細分メッシュ（2021年、100m四方ごとの土地利用）で「ゴルフ場」になっているマスをつなげて、1つのゴルフ場を1つの点にしたもの（全国約2,000か所、15ha 未満の練習場などは除く）です。名前は国土地理院ベクトルタイルの注記から近いものを付けており、隣り合うコースが1つにまとまったり、1つのゴルフ場が2つに分かれたりすることがあります。</p>
     <p>「キャンプ場」は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>（© OpenStreetMap contributors、ODbL）で「キャンプ場」「オートキャンプ場・RVパーク」として登録されている場所（全国約2,900か所）です。利用者が登録したデータなので、載っていない場所や閉鎖した場所もあります。点をクリックすると、ウェブサイトが登録されていれば開きます。</p>
     <p>「地価」は国土交通省「国土数値情報」の地価公示（L01、2026年1月1日時点、約2.6万地点）と都道府県地価調査（L02、2026年7月1日時点、約2.1万地点）です（CC BY 4.0）。どちらも土地の鑑定評価による 1㎡あたりの価格で、実際に取引された価格ではありません。変動率は同じ地点の前年・5年前・10年前の価格と比べたものです（その年に調べていない地点は出ません）。引いた地図では点を間引いています。</p>
+    <p>「スーパーまで」は、2020年の人口の1kmメッシュの中心から一番近いスーパー・ショッピングモール（OpenStreetMap、2026年11月時点）までの直線距離を、市区町村ごとに人口で平均したものです。OpenStreetMap に載っていないお店は数えていません。</p>
+    <p>「居住誘導区域」は国土数値情報「都市計画決定情報」（2024年度版）の立地適正化計画で、データのある480市町村だけです。「小学校区」「中学校区」は国土数値情報（2023年度）で、市区町村の利用条件で商用利用ができない28市町村は載せていません。「バス」は国土数値情報のバスルート・バス停留所（2022年度）です。「標高」は国土地理院の標高タイル、「地形分類」は国土地理院の地形分類（自然地形）です。面の重ね（用途地域・居住誘導区域・学区・地形分類・標高）をオンにすると、地図にマウスを乗せたときの吹き出しの下に、その場所の値がまとめて出ます。</p>
     <p>ハザードは「ハザードマップポータルサイト」（国土交通省）の「重ねるハザードマップ」オープンデータをそのまま重ねています。洪水・土砂災害は全国、内水・高潮・津波は公開している自治体の分だけです。最新・詳細な情報は各市町村のハザードマップを確認してください。</p>
   </details>
 </section>
@@ -238,6 +247,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
