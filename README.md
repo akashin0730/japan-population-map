@@ -121,7 +121,7 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - `scripts/build_infra.py` で `data/infra.geojson` にまとめる。
 - データセンター：`scripts/datacenters.py` → `data/datacenters.geojson`（約300件）。(1) Japan Data Center Watch の公開施設台帳 API（CSV・GeoJSON。利用条件は出典表示とリンク）、(2) 日本データセンター協会（JDCC）の会員のデータセンター一覧（既存の拠点。市区町村名から `scripts/muni_label_points.json`＝地理院地図Vector の市区町村名の注記の位置で目安の位置を付ける。都道府県までのものは除く）、(3) この2つにない建設中・計画を手作業で補った `MANUAL`。重なる施設は (1) を残す。同じ場所に重なる点は少しずらす。作り直すときは `python3 scripts/datacenters.py`（japandatacenter.org と www.jdcc.or.jp に接続できること）。
 - キャンプ場：`scripts/camps.py` → `data/camps.geojson`（約2,900か所）。OpenStreetMap（ODbL、出典表示「© OpenStreetMap contributors」が必要）の tourism=camp_site / caravan_site。download.openstreetmap.fr の日本8地方の抽出から osmium で取り出す（手順は scripts/camps.py の先頭）。避難所など臨時のもの・私有のものは除く。download.geofabrik.de と overpass-api.de はこの環境からは接続が切られる。
-- ゴルフ場：`scripts/golf.py` → `data/golf.geojson`（約2,000か所）。国土数値情報 土地利用細分メッシュ L03-b-21（2021年、100m メッシュ、CC BY 4.0）の区分 1600「ゴルフ場」のマスを、2マス以内のすき間を許してつなげ、15マス（15ha）以上を1か所とする。名前は範囲にかかる国土地理院ベクトルタイル z14 の注記（annoCtg 531）からゴルフ場らしい名前を取る。入力は各 1次メッシュの zip の dbf から `L03b_002 == "1600"` の `L03b_001` を抜き出した一覧（176ファイル、各 約22MB）。
+- ゴルフ場：`scripts/golf.py` → `data/golf.geojson`（約2,000か所）。国土数値情報 土地利用細分メッシュ L03-b-21（2021年、100m メッシュ、CC BY 4.0）の区分 1600「ゴルフ場」のマスを、2マス以内のすき間を許してつなげ、15マス（15ha）以上を1か所とする。名前は範囲にかかる国土地理院ベクトルタイル z14 の注記（annoCtg 531）からゴルフ場らしい名前を取る。隣り合うゴルフ場はマスがつながって 1 か所になるため、マスから約300m 以内に別々のゴルフ場名の注記が 2 つ以上あれば、いちばん近い注記ごとにマスを分けて別々の点にする（各 15ha 以上のときだけ）。注記が古い名前のものは `RENAME` で直す（例：紫ＣＣ紫あやめ３６ → 紫ＣＣあやめコース）。入力は各 1次メッシュの zip の dbf から `L03b_002 == "1600"` の `L03b_001` を抜き出した一覧（176ファイル、各 約22MB）。
 
 ## 町丁目（拡大時の境界・名前）
 
