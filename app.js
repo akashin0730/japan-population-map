@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4 };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, chome: true, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4 };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -206,7 +206,40 @@
       map.setPaintProperty(id, 'text-color', isBlank() ? '#0f172a' : id === 'labels-muni' ? '#f8fafc' : '#e2e8f0');
       map.setPaintProperty(id, 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
     }
+    // 町丁目を出しているときは、ズーム13からは町丁目の名前（国勢調査の小地域）に任せて重複させない
+    map.setLayerZoomRange('labels-town', 12.5, state.chome ? 13 : 24);
     for (const id of ['labels-muni', 'labels-town']) map.moveLayer(id);
+  }
+
+  // ---- 町丁目（国勢調査2020 小地域）: ズーム13以上に拡大したら境界線と名前を出す。タイルはズーム13の1段だけなので、それより引いているときは読み込まない
+  const CHOME_MINZOOM = 13;
+  let chomeLoaded = false;
+  function ensureChome() {
+    if (!state.chome && !chomeLoaded) return;
+    if (!chomeLoaded) {
+      map.addSource('chome', { type: 'vector', url: tiles('chome'),
+        attribution: '町丁目：総務省統計局「令和2年国勢調査 小地域（町丁・字等）境界データ」（e-Stat）を加工して作成' });
+      map.addLayer({ id: 'chome-fill', type: 'fill', source: 'chome', 'source-layer': 'c', minzoom: CHOME_MINZOOM,
+        paint: { 'fill-color': '#000', 'fill-opacity': 0 } }, 'muni-hover');
+      map.addLayer({ id: 'chome-line', type: 'line', source: 'chome', 'source-layer': 'c', minzoom: CHOME_MINZOOM,
+        paint: { 'line-color': '#cbd5e1', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 1.2], 'line-dasharray': [3, 2],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.35, 14, 0.6] } }, 'muni-hover');
+      map.addLayer({ id: 'chome-hover', type: 'line', source: 'chome', 'source-layer': 'c', minzoom: CHOME_MINZOOM,
+        filter: ['==', ['get', 'n'], ''], paint: { 'line-color': '#facc15', 'line-width': 2 } }, 'muni-hover');
+      map.addLayer({ id: 'chome-label', type: 'symbol', source: 'chome', 'source-layer': 'cl', minzoom: CHOME_MINZOOM,
+        layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 16, 13],
+          'text-padding': 2, 'text-max-width': 6 },
+        paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b1220', 'text-halo-width': 1.1 } });
+      chomeLoaded = true;
+    }
+    const vis = state.chome ? 'visible' : 'none';
+    for (const id of ['chome-fill', 'chome-line', 'chome-hover', 'chome-label']) map.setLayoutProperty(id, 'visibility', vis);
+    map.setPaintProperty('chome-line', 'line-color', isBlank() ? '#475569' : '#cbd5e1');
+    map.setPaintProperty('chome-hover', 'line-color', isBlank() ? '#b45309' : '#facc15');
+    map.setPaintProperty('chome-label', 'text-color', isBlank() ? '#1e293b' : '#e2e8f0');
+    map.setPaintProperty('chome-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
+    // 名前は他の地図記号より上、市区町村名よりは下
+    map.moveLayer('chome-label', map.getLayer('labels-muni') ? 'labels-muni' : undefined);
   }
 
   // ---- 白地図の地形: 陰影起伏図（地理院タイル）と川・湖（地理院ベクトルタイル）。橋やトンネルの場所を分かりやすくする
@@ -682,7 +715,7 @@
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
     if (p[10] && p[10] !== '-') state.infra = p[10].split(',').filter((h) => INFRA.some((z) => z.id === h));
-    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); state.lp = p[9].includes('p'); state.lpc = p[9].includes('Q') ? 'r10' : p[9].includes('q') ? 'r' : 'p'; }
+    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); state.chome = !p[9].includes('k'); state.lp = p[9].includes('p'); state.lpc = p[9].includes('Q') ? 'r10' : p[9].includes('q') ? 'r' : 'p'; }
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -1247,6 +1280,7 @@
     ensureBuildings();
     ensureAge();
     ensureLabels();
+    ensureChome();
     ensureInfra();
     ensureLand();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
@@ -1334,6 +1368,7 @@
     hideTip();
   });
   $('labels').addEventListener('click', () => { state.labels = !state.labels; syncUI(); render(); });
+  $('chome').addEventListener('click', () => { state.chome = !state.chome; syncUI(); render(); });
   $('age').addEventListener('click', () => { state.age = !state.age; syncUI(); render(); });
   $('lp').addEventListener('click', () => { state.lp = !state.lp; syncUI(); render(); });
   $('lpColor').addEventListener('click', (ev) => {
@@ -1391,6 +1426,7 @@
     $('age').setAttribute('aria-pressed', String(state.age));
     $('lp').setAttribute('aria-pressed', String(state.lp));
     $('labels').setAttribute('aria-pressed', String(state.labels));
+    $('chome').setAttribute('aria-pressed', String(state.chome));
     for (const b of document.querySelectorAll('#infra button, #lifeChips button, #indChips button, #sportChips button, #land button[data-v]')) b.setAttribute('aria-pressed', String(state.infra.includes(b.dataset.v)));
     const lineOn = state.infra.some((x) => x === 'bridge' || x === 'tunnel');
     $('infraNote').hidden = !lineOn || map.getZoom() >= INFRA_LINE_MIN;
@@ -1674,7 +1710,23 @@
   // ---- tooltip
   const tip = $('tip');
   let hoverId = null;
+  let chomeHover = null;
+  function setChomeHover(q) {
+    const k = q ? q.m + '|' + q.n : null;
+    if (k === chomeHover || !map.getLayer('chome-hover')) return;
+    chomeHover = k;
+    map.setFilter('chome-hover', q ? ['all', ['==', ['get', 'n'], q.n], ['==', ['get', 'm'], q.m]] : ['==', ['get', 'n'], '']);
+  }
+  // マウスの下の町丁目: 名前と2020年の人口・世帯数（国勢調査の小地域集計）
+  function chomeAt(pt) {
+    const f = state.chome && map.getZoom() >= CHOME_MINZOOM && map.getLayer('chome-fill') ? map.queryRenderedFeatures(pt, { layers: ['chome-fill'] })[0] : null;
+    setChomeHover(f ? f.properties : null);
+    if (!f) return '';
+    const q = f.properties;
+    return `${q.n}　人口 ${(q.p || 0).toLocaleString('ja-JP')}人・${(q.h || 0).toLocaleString('ja-JP')}世帯（2020年）`;
+  }
   function hideTip() {
+    setChomeHover(null);
     tip.hidden = true;
     if (hoverId !== null) map.setFeatureState({ source: 'muni', sourceLayer: 'muni', id: hoverId }, { hover: false });
     hoverId = null;
@@ -2019,7 +2071,8 @@
     const d = describe(p, isMuni);
     const vals = YEARS.map((y) => p['p' + y] || 0);
     const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
-    tip.innerHTML = `<div class="n">${title}</div><div class="d">${when}</div>` +
+    const ch = chomeAt(e.point);
+    tip.innerHTML = `<div class="n">${title}</div>` + (ch ? `<div class="ch">${ch}</div>` : '') + `<div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
       (isBuild() ? (d.series ? buildBars(d.series) : '') : isBlank() || isStat() || isClim() ? '' : isRisk() ? (d.rhist ? riskBars(d.rhist) : '') : isOld() ? (d.periods ? periodBars(d.periods) : '') : isFiscal() ? (d.hist ? fiscalSpark(d.hist, d.est) : '') : `<svg viewBox="0 0 180 40" preserveAspectRatio="none">${sparkSVG(vals, 180, 40)}</svg>`);
     tip.hidden = false;
@@ -2033,7 +2086,7 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.chome ? '' : 'k') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : isClim() ? `clim.${state.cvar}.${state.cscen}` : state.metric;
     const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +

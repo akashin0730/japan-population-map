@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -133,6 +133,7 @@
     <span class="label">地図</span>
     <div class="chips" id="mapopts">
       <button id="labels" aria-pressed="false" title="市区町村名・町名を表示（拡大するほど細かく）">地名</button>
+      <button id="chome" aria-pressed="true" title="拡大したとき（ズーム13以上）に町丁目の境界・名前を表示。マウスを重ねると人口・世帯数（2020年国勢調査）">町丁目</button>
     </div>
   </div>
 
@@ -235,6 +236,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
