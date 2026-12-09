@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -45,7 +45,8 @@
   <div class="row">
     <span class="label">指標</span>
     <div class="seg" id="metric">
-      <button data-v="density" aria-pressed="true">人口密度</button>
+      <button data-v="blank" class="wide" title="色分けなしの白地図" aria-pressed="true">白地図</button>
+      <button data-v="density">人口密度</button>
       <button data-v="change">増減率</button>
       <button data-v="aging">高齢化率</button>
       <button data-v="fiscal">財政力</button>
@@ -58,7 +59,7 @@
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
       <button data-v="build" title="その年に工事が始まった建物の床面積（建築着工統計、市区町村別・用途別）">建築着工</button>
-      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="blank" title="色分けなしの白地図">白地図</button>
+      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button>
     </div>
   </div>
 
@@ -247,6 +248,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

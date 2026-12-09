@@ -136,7 +136,8 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #tip svg.spark { display: block; margin: 4px 0 0; }
 #metric { flex-wrap: wrap; }
 #metric button { flex: 1 0 30%; border-top: 1px solid var(--line); margin-top: -1px; }
-#metric button:nth-child(3n+1) { border-left: 0; }
+#metric button:nth-child(3n+2) { border-left: 0; }
+#metric button.wide { flex-basis: 100%; border-left: 0; }
 
 #ptsLegend .pl { margin: 2px 0 6px; }
 #trLegend { font-size: 11px; color: var(--muted); }
