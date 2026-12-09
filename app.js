@@ -50,7 +50,9 @@
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 40;
+  // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
+  const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
+  const DATA_V = 41;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -105,6 +107,20 @@
         paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 4.5, 14, 8] } }, before);
       map.addLayer({ id: 'tr-highway', type: 'line', source: 'highway', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
         paint: { 'line-color': '#facc15', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 10, 2.5, 14, 5] } }, before);
+      // インターチェンジ（ズーム8から）。h: 1 フル（白）, 2 ハーフ（オレンジ）, 0 乗れる向き不明（灰）。ラベルはズーム10から、ハーフは「〇〇方面のみ」も
+      map.addSource('ic', { type: 'geojson', data: `data/ic.geojson?v=${DATA_V}`, attribution: IC_ATTR });
+      map.addLayer({ id: 'tr-ic', type: 'circle', source: 'ic', minzoom: 8, layout: { visibility: 'none', 'circle-sort-key': ['get', 'h'] },
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, ['match', ['get', 'h'], 2, 3.5, 2.5], 12, ['match', ['get', 'h'], 2, 7, 5.5], 15, 9],
+          'circle-color': ['match', ['get', 'h'], 2, '#f97316', 1, '#ffffff', '#94a3b8'],
+          'circle-stroke-color': '#0b1220', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 12, 2] } }, before);
+      map.addLayer({ id: 'tr-ic-label', type: 'symbol', source: 'ic', minzoom: 10, layout: { visibility: 'none',
+        'text-field': ['case', ['==', ['get', 'h'], 2],
+          ['format', ['get', 'n'], {}, '\n', {}, ['get', 's'], { 'font-scale': 0.85, 'text-color': '#ea580c' }],
+          ['get', 'n']],
+        'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 14, 13],
+        'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-padding': 3, 'text-max-width': 12,
+        'symbol-sort-key': ['-', 2, ['get', 'h']] },
+        paint: { 'text-color': '#0f172a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
       trLoaded.road = true;
     }
     if (state.transport.includes('planned') && !trLoaded.plan) {
@@ -155,7 +171,7 @@
     if (tr.kind === 'traffic') return ['tr-traffic'];
     if (tr.kind === 'logi') return ['tr-logi'];
     if (tr.kind === 'did') return ['tr-did-fill', 'tr-did-line'];
-    return tr.kind === 'road' ? ['tr-highway-casing', 'tr-highway'] : [`tr-${tr.id}`, `st-${tr.id}`];
+    return tr.kind === 'road' ? ['tr-highway-casing', 'tr-highway', 'tr-ic', 'tr-ic-label'] : [`tr-${tr.id}`, `st-${tr.id}`];
   }
   const shownTrLayers = () => TRANSPORT.filter((tr) => state.transport.includes(tr.id)).flatMap(trLayerIds).filter((id) => map.getLayer(id));
 
@@ -1512,6 +1528,10 @@
     for (const tr of TRANSPORT) {
       for (const id of trLayerIds(tr)) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.transport.includes(tr.id) ? 'visible' : 'none');
     }
+    if (map.getLayer('tr-ic-label')) {
+      map.setPaintProperty('tr-ic-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
+      map.setPaintProperty('tr-ic-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
+    }
     map.setPaintProperty('muni-line', 'line-opacity', isMesh ? 0.35 : 0.8);
     map.setPaintProperty('muni-line', 'line-color', isBlank() ? '#94a3b8' : isMesh ? '#64748b' : '#0b1220');
     drawLegend();
@@ -2179,6 +2199,12 @@
         '</div><div>平常時・災害時の物流を支える道として国が指定した道路（2025年4月時点）。太い線は国が管理する区間。代替・補完路は、災害時に重要物流道路の代わりになる道や、拠点（空港・港・物流施設）へのアクセス道路です。' +
         '緊急輸送道路は、全国の線データ（国土数値情報）が非商用に限られるため載せていません。</div></div>';
     }
+    if (on('highway')) {
+      const dot = (c) => `<i class="ln" style="background:${c};width:10px;height:10px;border-radius:50%;border:1.5px solid #0b1220"></i>`;
+      h += `<div class="hz-item"><b>インターチェンジ</b><div><span class="k">${dot('#ffffff')}フルIC</span><span class="k">${dot('#f97316')}ハーフIC（一部の向きだけ）</span><span class="k">${dot('#94a3b8')}向き不明</span></div>` +
+        '<div>ズーム8から表示。ハーフICは、名前の下に「〇〇方面のみ」（その方面へ乗れて、その方面から来たときだけ降りられる）などと出ます。点にマウスを乗せると、方面ごとに乗れる・降りられるが ○× で出ます。' +
+        '乗れる向きは OpenStreetMap の道路のつながりから自動で判定したもので、実際と違うことがあります。</div></div>';
+    }
     if (on('did')) {
       h += '<div class="hz-item"><b>人口集中地区（DID）</b><div>人口密度4,000人/km²以上の地区が集まって人口5,000人以上になる「市街地」の範囲（令和2年国勢調査）。全国の人口の70%（8,829万人）が、国土の3.5%（13,250km²）に住んでいます。マウスを乗せると市区町村の吹き出しに、DIDの中か外かが出ます。</div></div>';
     }
@@ -2193,20 +2219,38 @@
     drawTrLegend();
   });
 
+  function icTip(p) {
+    const kind = p.k === 2 ? 'スマートIC（ETC車専用）' : 'インターチェンジ';
+    let h = `<div class="n">${p.n}</div><div class="d">${kind}</div>`;
+    const rs = typeof p.r === 'string' ? JSON.parse(p.r) : p.r;
+    if (!p.h || !rs) return h + '<div class="d">乗れる向きは自動では判定できませんでした</div>';
+    h += `<div class="v sm">${p.h === 2 ? 'ハーフIC（一部の向きだけ）' : 'フルIC（どちら向きにも乗り降りできる）'}</div>`;
+    const ok = (f) => (f ? '<b style="color:#16a34a">○</b>' : '<b style="color:#dc2626">×</b>');
+    for (const [road, A, B, inA, inB, offA, offB] of rs) {
+      const dirs = [[A, inA, offA], [B, inB, offB]].filter((d) => d[0]);
+      h += `<div class="d" style="margin-top:4px"><b>${road}</b></div>` +
+        `<div class="d">乗る：${dirs.map(([d, i]) => `${ok(i)} ${d}`).join('　')}</div>` +
+        `<div class="d">降りる：${dirs.map(([d, , o]) => `${ok(o)} ${d}から`).join('　')}</div>`;
+    }
+    return h + '<div class="d" style="margin-top:4px">OpenStreetMapの道のつながりから自動で判定（工事や時間帯の規制は反映していません）</div>';
+  }
+
   function trTip(e) {
-    const layers = shownTrLayers().filter((id) => !id.startsWith('tr-did'));
+    const layers = shownTrLayers().filter((id) => !id.startsWith('tr-did') && id !== 'tr-ic-label');
     if (!layers.length) return false;
     const box = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
     const fs = map.queryRenderedFeatures(box, { layers });
     if (!fs.length) return false;
-    const st = fs.find((f) => f.layer.type === 'circle');
+    const icf = fs.find((f) => f.layer.id === 'tr-ic');
+    const st = !icf && fs.find((f) => f.layer.type === 'circle');
     const pl = fs.find((f) => f.source === 'planned');
     const rd = fs.find((f) => f.layer.id === 'tr-traffic');
     const lg = fs.find((f) => f.layer.id === 'tr-logi');
     const f = st || pl || rd || lg || fs[0];
     const p = f.properties;
     let html;
-    if (!st && !pl && rd) {
+    if (icf) html = icTip(icf.properties);
+    else if (!st && !pl && rd) {
       const q = rd.properties;
       const n = (v) => Number(v).toLocaleString('ja-JP');
       html = `<div class="n">${ROAD_CLS[q.c] || '道路'}</div>` +
@@ -2224,7 +2268,8 @@
       `<div class="d">${p.s === 'p' ? '計画（未着工）' : '事業中（工事中を含む）'}</div><div class="v sm">${p.open}</div>` +
       '<div class="d">線は概略ルートです</div>';
     else if (st) html = `<div class="n">${p.n}駅</div><div class="d">${p.o}　${p.l}</div><div class="d">${RAIL_TYPE[p.t]}</div>`;
-    else if (f.source === 'highway') html = `<div class="n">${p.n}</div><div class="d">${HW_TYPE[p.c] || '高速道路'}</div>`;
+    else if (f.source === 'highway') html = `<div class="n">${p.n}</div>` +
+      (p.o ? '<div class="d">自動車専用道路（国土数値情報に無い区間を OpenStreetMap で補ったもの）</div>' : `<div class="d">${HW_TYPE[p.c] || '高速道路'}</div>`);
     else {
       const names = [...new Set(fs.filter((x) => x.source === 'rail').map((x) => `${x.properties.o}　${x.properties.n}`))].slice(0, 4);
       html = `<div class="n">${names[0]}</div>` + names.slice(1).map((n) => `<div class="d">${n}</div>`).join('') + `<div class="d">${RAIL_TYPE[p.t]}</div>`;
