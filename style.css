@@ -134,9 +134,14 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #metric button:nth-child(3n+1) { border-left: 0; }
 
 #ptsLegend .pl { margin: 2px 0 6px; }
-#ptsLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+#trLegend { font-size: 11px; color: var(--muted); }
+#trLegend .hz-item { margin: 6px 0; line-height: 1.5; }
+#trLegend b { color: var(--text); }
+#trLegend .seg.small { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+#trLegend .seg.small button { font-size: 11px; padding: 2px 8px; }
+#trLegend .k, #ptsLegend .k { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
 #ptsLegend .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-#ptsLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; }
+#ptsLegend .k i.ln, #trLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; display: inline-block; }
 #ptsLegend .npp-btn { margin: 4px 0; padding: 2px 10px; border-radius: 999px; border: 1px solid #f43f5e; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 #ptsLegend .npp-btn[aria-pressed="true"] { background: #f43f5e; color: #fff; }
 #ptsLegend .npp-t { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
