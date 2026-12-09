@@ -4,7 +4,7 @@
   for (let y = 1995; y <= 2070; y += 5) YEARS.push(y);
   const FUTURE_FROM = 2025;
 
-  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, chome: true, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4 };
+  const state = { year: 2020, unit: 'muni', metric: 'density', base: 2020, hazards: [], transport: [], bldg: false, age: false, labels: false, chome: true, infra: [], lp: false, lpc: 'p', cuse: 'home', cmode: 'v', cvar: 'hot35', cscen: 4, trc: 't' };
 
   // ---- hazard overlays (ハザードマップポータルサイト オープンデータ, PDL1.0, 商用利用可)
   const HZ = 'https://disaportaldata.gsi.go.jp/raster/';
@@ -30,11 +30,27 @@
     { id: 'third', name: '第三セクター', kind: 'rail', t: [5], color: '#c084fc', width: 2 },
     { id: 'highway', name: '高速道路', kind: 'road', color: '#facc15', width: 2.5 },
     { id: 'planned', name: '計画・工事中', kind: 'plan', color: '#f8fafc', width: 3 },
+    { id: 'traffic', name: '交通量', kind: 'traffic', color: '#f97316' },
+    { id: 'logi', name: '重要物流道路', kind: 'logi', color: '#ef4444' },
+    { id: 'did', name: '人口集中地区（DID）', kind: 'did', color: '#a78bfa' },
   ];
+  // ---- 交通量（道路交通センサス 令和3年度 一般交通量調査）・重要物流道路（2025年4月時点）・人口集中地区（令和2年国勢調査）
+  // tiles/roads.pmtiles の c = 調査区間（c 道路種別, t 24時間交通量, h 12時間交通量, k 混雑度, s 混雑時旅行速度, l 車線数）、l = 重要物流道路（k 1 重要物流道路・2 代替・補完路, d 直轄国道）
+  const ROAD_CLS = { 10: '高速自動車国道', 20: '都市高速道路', 31: '一般国道（直轄）', 32: '一般国道（補助）', 40: '主要地方道', 60: '一般都道府県道' };
+  const TRF_STEPS = [[0, '#38bdf8', '4千台未満'], [4000, '#86efac', '4千〜1万台'], [10000, '#facc15', '1万〜2万台'], [20000, '#f97316', '2万〜4万台'], [40000, '#dc2626', '4万〜8万台'], [80000, '#a21caf', '8万台以上']];
+  const KONZ_STEPS = [[0, '#38bdf8', '1.0未満（混まない）'], [1, '#facc15', '1.0〜1.25'], [1.25, '#f97316', '1.25〜1.75'], [1.75, '#dc2626', '1.75以上（ひどく混む）']];
+  const ROAD_ATTR = '交通量・重要物流道路：国土交通省「令和3年度 全国道路・街路交通情勢調査 一般交通量調査結果WEBマップ」を加工して作成';
+  const DID_ATTR = '人口集中地区：総務省統計局「令和2年国勢調査」境界データ（e-Stat）を加工して作成';
+  const stepExpr = (prop, steps, none) => {
+    const e = ['step', ['get', prop], steps[0][1]];
+    for (let i = 1; i < steps.length; i++) e.push(steps[i][0], steps[i][1]);
+    return ['case', ['has', prop], e, none];
+  };
+  const trafficColor = () => (state.trc === 'k' ? stepExpr('k', KONZ_STEPS, '#64748b') : stepExpr('t', TRF_STEPS, '#64748b'));
   const RAIL_TYPE = { 1: '新幹線', 2: 'JR在来線', 3: '公営鉄道', 4: '私鉄', 5: '第三セクター' };
   const HW_TYPE = { 1: '高速自動車国道', 2: '自動車専用道路', 3: '一般国道の自動車専用道路', 4: '本州四国連絡道路', 5: '都市高速道路', 6: 'その他' };
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
-  const DATA_V = 36;
+  const DATA_V = 38;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -64,7 +80,7 @@
     { id: 'ostr', k: 's', name: 'その他の構造', full: 'その他の構造の建物', stops: [0, 1, 3, 5, 10, 20, 50, 100] },
   ];
   const buildUse = () => BUILD_USES.find((x) => x.id === state.cuse) || BUILD_USES[0];
-  let trLoaded = { rail: false, road: false, plan: false };
+  let trLoaded = { rail: false, road: false, plan: false, traffic: false, logi: false, did: false };
 
   function ensureTransport() {
     const before = 'muni-hover';
@@ -104,10 +120,41 @@
           'line-dasharray': [1.5, 1.2] } }, before);
       trLoaded.plan = true;
     }
+    const roadsSrc = () => {
+      if (!map.getSource('roads')) map.addSource('roads', { type: 'vector', url: tiles('roads'), attribution: ROAD_ATTR });
+    };
+    if (state.transport.includes('traffic') && !trLoaded.traffic) {
+      roadsSrc();
+      const w = (a) => ['match', ['get', 'c'], [10, 20], a * 1.4, 31, a * 1.2, 32, a, 40, a * 0.8, a * 0.6];
+      map.addLayer({ id: 'tr-traffic', type: 'line', source: 'roads', 'source-layer': 'c', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': trafficColor(), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, w(0.8), 10, w(2.2), 14, w(5)] } }, before);
+      trLoaded.traffic = true;
+    }
+    if (state.transport.includes('logi') && !trLoaded.logi) {
+      roadsSrc();
+      map.addLayer({ id: 'tr-logi', type: 'line', source: 'roads', 'source-layer': 'l', layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': ['match', ['get', 'k'], 1, '#ef4444', '#3b82f6'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', ['has', 'd'], 1.8, 0.9], 10, ['case', ['has', 'd'], 4, 2], 14, ['case', ['has', 'd'], 8, 4]],
+          'line-opacity': 0.85 } }, before);
+      trLoaded.logi = true;
+    }
+    if (state.transport.includes('did') && !trLoaded.did) {
+      map.addSource('did', { type: 'vector', url: tiles('did'), attribution: DID_ATTR });
+      // 面なので、先に出ている線（鉄道・道路）より下に置く
+      const under = ['tr-traffic', 'tr-logi', 'tr-highway-casing', ...TRANSPORT.filter((x) => x.kind === 'rail').map((x) => `tr-${x.id}`)].find((id) => map.getLayer(id)) || before;
+      map.addLayer({ id: 'tr-did-fill', type: 'fill', source: 'did', 'source-layer': 'did', layout: { visibility: 'none' },
+        paint: { 'fill-color': '#a78bfa', 'fill-opacity': 0.28 } }, under);
+      map.addLayer({ id: 'tr-did-line', type: 'line', source: 'did', 'source-layer': 'did', layout: { visibility: 'none' },
+        paint: { 'line-color': '#c4b5fd', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 12, 1.8] } }, under);
+      trLoaded.did = true;
+    }
   }
 
   function trLayerIds(tr) {
     if (tr.kind === 'plan') return ['tr-planned-casing', 'tr-planned'];
+    if (tr.kind === 'traffic') return ['tr-traffic'];
+    if (tr.kind === 'logi') return ['tr-logi'];
+    if (tr.kind === 'did') return ['tr-did-fill', 'tr-did-line'];
     return tr.kind === 'road' ? ['tr-highway-casing', 'tr-highway'] : [`tr-${tr.id}`, `st-${tr.id}`];
   }
   const shownTrLayers = () => TRANSPORT.filter((tr) => state.transport.includes(tr.id)).flatMap(trLayerIds).filter((id) => map.getLayer(id));
@@ -1297,6 +1344,7 @@
     map.setPaintProperty('muni-line', 'line-color', isBlank() ? '#94a3b8' : isMesh ? '#64748b' : '#0b1220');
     drawLegend();
     drawHazardLegend();
+    drawTrLegend();
     drawNation();
     writeHash();
   }
@@ -1923,18 +1971,66 @@
     return { main, lines };
   }
 
+  function drawTrLegend() {
+    const box = $('trLegend');
+    const on = (id) => state.transport.includes(id);
+    const sw = (c) => `<i class="ln" style="background:${c}"></i>`;
+    let h = '';
+    if (on('traffic')) {
+      const steps = state.trc === 'k' ? KONZ_STEPS : TRF_STEPS;
+      h += `<div class="hz-item"><b>交通量</b> <span class="seg small" id="trcSeg"><button data-v="t" aria-pressed="${state.trc !== 'k'}">1日の台数</button><button data-v="k" aria-pressed="${state.trc === 'k'}">混雑度</button></span><div>` +
+        steps.map(([, c, l]) => `<span class="k">${sw(c)}${l}</span>`).join('') + `<span class="k">${sw('#64748b')}値なし</span></div>` +
+        '<div>道路交通センサス（令和3年度・2021年秋の平日）で調べた高速道路・国道・都道府県道の区間ごとの値。' +
+        (state.trc === 'k' ? '混雑度は交通量を道路が無理なく流せる量で割った値で、1.0を超えると混む時間帯があります。' : '色は24時間の自動車の台数（上下線の合計）。') +
+        '線が太いほど上位の道路です。拡大すると県道まで表示します。市町村道は調査の対象外です。</div></div>';
+    }
+    if (on('logi')) {
+      h += `<div class="hz-item"><b>重要物流道路</b><div><span class="k">${sw('#ef4444')}重要物流道路</span><span class="k">${sw('#3b82f6')}代替・補完路</span>` +
+        '</div><div>平常時・災害時の物流を支える道として国が指定した道路（2025年4月時点）。太い線は国が管理する区間。代替・補完路は、災害時に重要物流道路の代わりになる道や、拠点（空港・港・物流施設）へのアクセス道路です。' +
+        '緊急輸送道路は、全国の線データ（国土数値情報）が非商用に限られるため載せていません。</div></div>';
+    }
+    if (on('did')) {
+      h += '<div class="hz-item"><b>人口集中地区（DID）</b><div>人口密度4,000人/km²以上の地区が集まって人口5,000人以上になる「市街地」の範囲（令和2年国勢調査）。全国の人口の70%（8,829万人）が、国土の3.5%（13,250km²）に住んでいます。マウスを乗せると市区町村の吹き出しに、DIDの中か外かが出ます。</div></div>';
+    }
+    box.innerHTML = h;
+    box.hidden = !h;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#trcSeg button');
+    if (!b) return;
+    state.trc = b.dataset.v;
+    if (map.getLayer('tr-traffic')) map.setPaintProperty('tr-traffic', 'line-color', trafficColor());
+    drawTrLegend();
+  });
+
   function trTip(e) {
-    const layers = shownTrLayers();
+    const layers = shownTrLayers().filter((id) => !id.startsWith('tr-did'));
     if (!layers.length) return false;
     const box = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
     const fs = map.queryRenderedFeatures(box, { layers });
     if (!fs.length) return false;
     const st = fs.find((f) => f.layer.type === 'circle');
     const pl = fs.find((f) => f.source === 'planned');
-    const f = st || pl || fs[0];
+    const rd = fs.find((f) => f.layer.id === 'tr-traffic');
+    const lg = fs.find((f) => f.layer.id === 'tr-logi');
+    const f = st || pl || rd || lg || fs[0];
     const p = f.properties;
     let html;
-    if (!st && pl) html = `<div class="n">${p.n}</div><div class="d">${p.sec}</div>` +
+    if (!st && !pl && rd) {
+      const q = rd.properties;
+      const n = (v) => Number(v).toLocaleString('ja-JP');
+      html = `<div class="n">${ROAD_CLS[q.c] || '道路'}</div>` +
+        (q.t != null ? `<div class="v sm">1日 ${n(q.t)}台</div>` : '<div class="d">交通量の値なし</div>') +
+        (q.h != null ? `<div class="d">昼間12時間 ${n(q.h)}台</div>` : '') +
+        (q.k != null ? `<div class="d">混雑度 ${Number(q.k).toFixed(2)}${q.k >= 1.75 ? '（ひどく混む）' : q.k >= 1.25 ? '（混む時間が長い）' : q.k >= 1 ? '（ピークに混む）' : ''}</div>` : '') +
+        (q.s != null ? `<div class="d">混雑時の平均速度 ${q.s}km/h</div>` : '') + (q.l ? `<div class="d">${q.l}車線</div>` : '') +
+        (lg ? `<div class="d">${lg.properties.k === 1 ? '重要物流道路' : '重要物流道路の代替・補完路'}</div>` : '') +
+        `<div class="d">区間 ${q.id}・2021年秋の平日</div><div class="d">出典：道路交通センサス（令和3年度）</div>`;
+    } else if (!st && !pl && lg) {
+      html = `<div class="n">${lg.properties.k === 1 ? '重要物流道路' : '代替・補完路'}</div>` +
+        `<div class="d">${lg.properties.k === 1 ? (lg.properties.d ? '国が管理する区間（直轄国道など）' : '') : '災害時に重要物流道路の代わりとなる道'}</div>` +
+        '<div class="d">2025年4月時点・国土交通省</div>';
+    } else if (!st && pl) html = `<div class="n">${p.n}</div><div class="d">${p.sec}</div>` +
       `<div class="d">${p.s === 'p' ? '計画（未着工）' : '事業中（工事中を含む）'}</div><div class="v sm">${p.open}</div>` +
       '<div class="d">線は概略ルートです</div>';
     else if (st) html = `<div class="n">${p.n}駅</div><div class="d">${p.o}　${p.l}</div><div class="d">${RAIL_TYPE[p.t]}</div>`;
@@ -2069,6 +2165,10 @@
     const sizeName = { 'm10-fill': '約10kmメッシュ', 'm1k-fill': '1kmメッシュ', 'm500-fill': '500mメッシュ' }[f.layer.id];
     const title = isMuni ? muniName : muniName ? `${sizeName}（${muniName}付近）` : sizeName;
     const d = describe(p, isMuni);
+    if (state.transport.includes('did') && map.getLayer('tr-did-fill')) {
+      const df = map.queryRenderedFeatures(e.point, { layers: ['tr-did-fill'] })[0];
+      d.lines = d.lines.concat(df ? [`人口集中地区（DID）の中：${df.properties.n}のDID 人口 ${df.properties.p.toLocaleString('ja-JP')}人・${df.properties.d.toLocaleString('ja-JP')}人/km²（2020年）`] : ['人口集中地区（DID）の外']);
+    }
     const vals = YEARS.map((y) => p['p' + y] || 0);
     const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     const ch = chomeAt(e.point);
