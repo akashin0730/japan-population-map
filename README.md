@@ -136,3 +136,9 @@ tippecanoe -f -o tiles/chome.pmtiles -Z13 -z13 --no-tile-size-limit -S 2 --detec
 
 ズーム13の1段だけにして容量を抑えている（ズーム12〜14にすると163MBで GitHub Pages の1ファイル上限を超える）。
 ズーム13未満ではタイルを読み込まない。境界ポリゴン（layer `c`: 名前 n・人口 p・世帯 h・市区町村 m）と名前の位置（layer `cl`）。水面調査区は除外。
+
+引いた縮尺（ズーム11〜13）の名前は、点だけの軽いタイル `tiles/chome_lbl.pmtiles`（約9MB、z11–12、layer `cl`: 名前 n・人口 p）で出す。重なるところは人口の多い町丁を優先（`symbol-sort-key`）。
+
+```
+tippecanoe -f -o tiles/chome_lbl.pmtiles -l cl -Z11 -z12 -r1 -y n -y p --no-tile-size-limit <出力>/chome_pt.geojsonl
+```

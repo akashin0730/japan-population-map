@@ -265,17 +265,18 @@
     }
     for (const id of ['labels-muni', 'labels-town']) {
       // 白地図には市区町村名が描かれているので、白地図のときは町名だけ出す
-      map.setLayoutProperty(id, 'visibility', state.labels && !(isBlank() && id === 'labels-muni') ? 'visible' : 'none');
+      // 町丁目を出しているときは、町名は町丁目の名前（国勢調査の小地域、ズーム11から）に任せて重複させない
+      map.setLayoutProperty(id, 'visibility', state.labels && !(isBlank() && id === 'labels-muni') && !(state.chome && id === 'labels-town') ? 'visible' : 'none');
       map.setPaintProperty(id, 'text-color', isBlank() ? '#0f172a' : id === 'labels-muni' ? '#f8fafc' : '#e2e8f0');
       map.setPaintProperty(id, 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
     }
-    // 町丁目を出しているときは、ズーム13からは町丁目の名前（国勢調査の小地域）に任せて重複させない
-    map.setLayerZoomRange('labels-town', 12.5, state.chome ? 13 : 24);
     for (const id of ['labels-muni', 'labels-town']) map.moveLayer(id);
   }
 
   // ---- 町丁目（国勢調査2020 小地域）: ズーム13以上に拡大したら境界線と名前を出す。タイルはズーム13の1段だけなので、それより引いているときは読み込まない
+  // 名前だけはズーム11から出す（点だけの軽いタイル chome_lbl、z11–12）。重なるところは人口の多い町丁を優先
   const CHOME_MINZOOM = 13;
+  const CHOME_LBL_MINZOOM = 11;
   let chomeLoaded = false;
   function ensureChome() {
     if (!state.chome && !chomeLoaded) return;
@@ -293,16 +294,24 @@
         layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 16, 13],
           'text-padding': 2, 'text-max-width': 6 },
         paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b1220', 'text-halo-width': 1.1 } });
+      map.addSource('chome-lbl', { type: 'vector', url: tiles('chome_lbl') });
+      map.addLayer({ id: 'chome-label-lo', type: 'symbol', source: 'chome-lbl', 'source-layer': 'cl', minzoom: CHOME_LBL_MINZOOM, maxzoom: CHOME_MINZOOM,
+        layout: { 'text-field': ['get', 'n'], 'text-font': ['NotoSansJP-Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9, 13, 10],
+          'text-padding': 3, 'text-max-width': 6, 'symbol-sort-key': ['-', 0, ['get', 'p']] },
+        paint: { 'text-color': '#e2e8f0', 'text-halo-color': '#0b1220', 'text-halo-width': 1.1,
+          'text-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 12, 1] } });
       chomeLoaded = true;
     }
     const vis = state.chome ? 'visible' : 'none';
-    for (const id of ['chome-fill', 'chome-line', 'chome-hover', 'chome-label']) map.setLayoutProperty(id, 'visibility', vis);
+    for (const id of ['chome-fill', 'chome-line', 'chome-hover', 'chome-label', 'chome-label-lo']) map.setLayoutProperty(id, 'visibility', vis);
     map.setPaintProperty('chome-line', 'line-color', isBlank() ? '#475569' : '#cbd5e1');
     map.setPaintProperty('chome-hover', 'line-color', isBlank() ? '#b45309' : '#facc15');
-    map.setPaintProperty('chome-label', 'text-color', isBlank() ? '#1e293b' : '#e2e8f0');
-    map.setPaintProperty('chome-label', 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
-    // 名前は他の地図記号より上、市区町村名よりは下
-    map.moveLayer('chome-label', map.getLayer('labels-muni') ? 'labels-muni' : undefined);
+    for (const id of ['chome-label', 'chome-label-lo']) {
+      map.setPaintProperty(id, 'text-color', isBlank() ? '#1e293b' : '#e2e8f0');
+      map.setPaintProperty(id, 'text-halo-color', isBlank() ? '#ffffff' : '#0b1220');
+      // 名前は他の地図記号より上、市区町村名よりは下
+      map.moveLayer(id, map.getLayer('labels-muni') ? 'labels-muni' : undefined);
+    }
   }
 
   // ---- 白地図の地形: 陰影起伏図（地理院タイル）と川・湖（地理院ベクトルタイル）。橋やトンネルの場所を分かりやすくする
