@@ -445,8 +445,10 @@
         (p.p2019 ? `<div class="d">2019年度 ${p.p2019.toLocaleString('ja-JP')}人（${p.v >= p.p2019 ? '+' : ''}${(100 * (p.v / p.p2019 - 1)).toFixed(1)}%）</div>` : '') +
         (p.p2014 ? `<div class="d">2014年度 ${p.p2014.toLocaleString('ja-JP')}人</div>` : '') + '<div class="d">出典：国土数値情報（駅別乗降客数）</div>' },
     railx: { g: 'life', name: '廃線跡', chip: '#a8a29e', line: true, src: 'rail_abandoned', attr: '廃線跡：' + ATTR_OSM, minzoom: 0,
-      paint: { 'line-color': '#a8a29e', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 14, 3], 'line-dasharray': [1, 1.5] }, label: 13,
-      legend: '<span class="k"><i class="ln" style="background:#a8a29e"></i>廃線・休止線の跡</span><div>OpenStreetMap に登録された廃線跡・使われていない線路（全国をすべて網羅してはいません）。バス路線の廃止は、全国のデータが見つからないため載せていません。</div>',
+      paint: { 'line-color': '#a8a29e', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.6, 14, 4], 'line-dasharray': [2, 1.2] }, label: 13,
+      // 白地図では薄い灰色が背景に溶けるので、濃い茶色に切り替える
+      blankPaint: { 'line-color': '#7c2d12' },
+      legend: '<span class="k"><i class="ln" style="background:#a8a29e"></i>廃線・休止線の跡（白地図では濃い茶色）</span><div>OpenStreetMap に登録された廃線跡・使われていない線路（全国をすべて網羅してはいません）。バス路線の廃止は、全国のデータが見つからないため載せていません。</div>',
       tip: (p) => `<div class="n">${p.n || '廃線跡'}</div><div class="d">${{ abandoned: '廃線跡', disused: '使われていない線路（休止など）', razed: '廃線跡（線路などは撤去済み）' }[p.k] || '廃線跡'}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
     shop: { g: 'life', name: 'お店', chip: '#fb923c', vec: 'shops', layer: 'sh', attr: 'お店：' + ATTR_OSM, minzoom: 11,
       paint: { 'circle-radius': rz(1.5, 4), 'circle-color': ['match', ['get', 'k'], 'c', '#fb923c', 's', '#4ade80', '#e879f9'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.5 }, label: 15,
@@ -813,6 +815,9 @@
         if (!map.getLayer(id)) continue;
         map.setLayoutProperty(id, 'visibility', on2 ? 'visible' : 'none');
         if (on2 && !o.line && !o.fill && !o.raster) map.moveLayer(id);
+      }
+      if (o.blankPaint && map.getLayer(k + '-pt')) {
+        for (const [prop, v] of Object.entries(o.blankPaint)) map.setPaintProperty(k + '-pt', prop, isBlank() ? v : o.paint[prop]);
       }
       if (map.getLayer(k + '-label')) {
         map.setPaintProperty(k + '-label', 'text-color', isBlank() ? '#0f172a' : '#f8fafc');
