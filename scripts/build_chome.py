@@ -6,7 +6,12 @@
   https://www.e-stat.go.jp/gis/statmap-search/data?dlserveyId=A002005212020&code={pp}&coordSys=1&format=shape&downloadType=5&datum=2011
 
 使い方: python3 build_chome.py <zipのあるディレクトリ> <出力ディレクトリ>
-  → chome.geojsonl（境界ポリゴン, layer c）, chome_pt.geojsonl（名前の位置, layer cl）
+  → chome.geojsonl（境界ポリゴン, layer c）, chome_pt.geojsonl（名前の位置, layer cl。p=人口は引いた縮尺で名前を間引く順番に使う）
+
+タイル:
+  tiles/chome.pmtiles     … 境界＋名前、ズーム13の1段（16まで拡大表示）
+  tiles/chome_lbl.pmtiles … 名前の点だけ、ズーム11–12（引いた縮尺用。人口の多い町丁を優先して表示）
+    tippecanoe -f -o tiles/chome_lbl.pmtiles -l cl -Z11 -z12 -r1 -y n -y p --no-tile-size-limit chome_pt.geojsonl
 """
 import json, sys, zipfile, io, pathlib
 import shapefile  # pyshp
@@ -48,7 +53,7 @@ for z in sorted(src.glob('r2ka*.zip')):
         if key in seen or (rec['AREA_MAX_F'] not in ('M', '')):
             continue
         seen.add(key)
-        fl.write(json.dumps({'type': 'Feature', 'properties': {'n': name},
+        fl.write(json.dumps({'type': 'Feature', 'properties': {'n': name, 'p': props['p']},
                              'geometry': {'type': 'Point', 'coordinates': [round(rec['X_CODE'], 6), round(rec['Y_CODE'], 6)]}},
                             ensure_ascii=False) + '\n')
         npt += 1
