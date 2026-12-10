@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 42;
+  const DATA_V = 43;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -525,15 +525,9 @@
         if (ks.size) return `立地適正化：${ks.has(1) ? '居住' : '都市機能'}誘導区域の中`;
         return yudoCities && code && [code, code.slice(0, 4) + '0', code.slice(0, 3) + '00'].some((c) => yudoCities.has(c)) ? '立地適正化：居住誘導区域の外' : null;
       } },
-    // 都市計画道路（国土数値情報 A55-24 都市計画決定情報の douro。データのある約760市町村だけ: scripts/build_toshikei.py）
-    toshiro: { g: 'land', name: '都市計画道路', chip: '#e879f9', line: true, vec: 'toshikei', layer: 'r', minzoom: 9, legendEl: 'zoneLegend',
-      attr: '都市計画道路・再開発：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
-      paint: { 'line-color': ['case', ['has', 's'], '#facc15', '#e879f9'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 2.5, 16, 5], 'line-opacity': 0.85, 'line-dasharray': [3, 1.5] },
-      legend: '<span class="k"><i class="ln" style="background:#e879f9"></i>都市計画道路</span><span class="k"><i class="ln" style="background:#facc15"></i>駅前広場など</span>' +
-        '<div>ズーム9以上で表示します。市町村・都道府県が都市計画で決めた道路の線（国土数値情報 2024年度、データのある約760市町村だけ。東京都（町田市以外）・横浜市・岡山市などは入っていません）。<b>すでに完成した道路も含みます</b>（整備済みか未着手かはデータにありません）。いま道路が無いところに線が引かれていれば、将来道路ができる予定の場所です。線はおおよそで、正確な位置や事業の予定は各市町村の都市計画の窓口で確認してください。</div>',
-      tip: (p) => `<div class="n">${p.s ? '都市計画で決めた広場（駅前広場など）' : '都市計画道路'}</div><div class="d">${p.n || ''}</div>${p.d ? `<div class="d">決定・変更 ${p.d}</div>` : ''}<div class="d">完成済みの区間も含みます</div><div class="d">出典：国土数値情報（都市計画決定情報 2024年度）</div>` },
     // 再開発の手がかり: 都市再生特別地区・高度利用地区・土地区画整理事業（同じく A55-24）
     saikai: { g: 'land', name: '再開発・区画整理', chip: '#f43f5e', fill: true, vec: 'toshikei', layer: 'a', minzoom: 3, legendEl: 'zoneLegend',
+      attr: '再開発・区画整理：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
       outline: ['match', ['get', 'k'], 1, '#be123c', 2, '#c2410c', '#7c3aed'],
       paint: { 'fill-color': ['match', ['get', 'k'], 1, '#f43f5e', 2, '#fb923c', '#a78bfa'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 12, ['match', ['get', 'k'], 3, 0.2, 0.45]] },
       legend: '<span class="k"><i style="background:#f43f5e"></i>都市再生特別地区（大規模な再開発で、容積率などを特別に緩めた地区）</span><span class="k"><i style="background:#fb923c"></i>高度利用地区（市街地再開発事業などで高く使うと決めた地区）</span><span class="k"><i style="background:#a78bfa"></i>土地区画整理事業（道路・区画を作り直す事業。終わったものも含む）</span>' +
@@ -1870,7 +1864,7 @@
     const ys = stats && stats.crime ? Object.values(stats.crime.years) : [];
     const n = ys.length, yr = [...new Set(ys)].sort().join('・');
     return `<div class="note">都道府県警察が公開している「犯罪オープンデータ」の、ひったくり・車上ねらい・部品ねらい・自動販売機ねらい・自動車盗・オートバイ盗・自転車盗の7つの件数（${yr}年の1年間）を、住んでいる人の数（2025年の推計）千人あたりにしたもの。空き巣・強盗・詐欺などは入っていません。` +
-      `いまは${n}都府県だけで、ほかの県は灰色です。駅前や繁華街は住む人が少なく通う人が多いので、高く出ます。拡大して町丁目にマウスを乗せると、その町丁目の件数が出ます。</div>`;
+      `いまは${n}都道府県で、茨城・富山・山口の3県はまだなので灰色です。駅前や繁華街は住む人が少なく通う人が多いので、高く出ます。拡大して町丁目にマウスを乗せると、その町丁目の件数が出ます。</div>`;
   }
 
   function climNote() {
