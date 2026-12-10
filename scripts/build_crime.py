@@ -39,6 +39,7 @@ def read(path):
         try: t = b.decode(enc); break
         except UnicodeDecodeError: pass
     else: t = b.decode('cp932', 'ignore')
+    t = t.replace('\r\n', '\n').replace('\r', '\n')
     head = t.split('\n', 1)[0]
     delim = '\t' if head.count('\t') > head.count(',') else ','
     rows = list(csv.reader(io.StringIO(t), delimiter=delim))
@@ -70,6 +71,7 @@ def main(rawdir):
     for pdir in sorted(glob.glob(os.path.join(rawdir, '[0-9][0-9]'))):
         pp = os.path.basename(pdir)
         for f in sorted(glob.glob(os.path.join(pdir, '*.csv'))):
+            if open(f, 'rb').read(4) == b'%PDF': continue
             ix, rows = read(f)
             if not ix: continue
             ys = collections.Counter(year_of(r[ix['date']]) for r in rows if len(r) > ix['date'])
@@ -87,7 +89,7 @@ def main(rawdir):
     out_muni, chome, prefs, used = {}, collections.defaultdict(lambda: collections.Counter()), {}, {}
     unmatched = collections.Counter()
     for pp, years in sorted(recs.items()):
-        ok = [y for y in years if len(kinds_seen[pp][y]) >= 6]
+        ok = [y for y in years if len(kinds_seen[pp][y]) >= 4]  # 件数0の手口はファイルが空なので、4手口以上あれば1年分とみなす
         if not ok: continue
         y = max(ok)
         used[pp] = y

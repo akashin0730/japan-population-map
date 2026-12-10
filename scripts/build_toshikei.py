@@ -1,4 +1,4 @@
-"""都市計画道路・再開発の手がかり（国土数値情報「都市計画決定情報」A55-24）→ tiles/toshikei.pmtiles
+"""再開発の手がかり（都市計画道路は 2026-12 に ak の判断で地図から外した。road.geojsonl は作るがタイルに入れない）（国土数値情報「都市計画決定情報」A55-24）→ tiles/toshikei.pmtiles
 
 入力: 国土数値情報「都市計画決定情報データ」2024年度版（CC BY 4.0）
        https://nlftp.mlit.go.jp/ksj/gml/data/A55/A55-24/A55-24_{01..47}000_GEOJSON.zip
@@ -7,7 +7,7 @@ usage:
   for z in A55-24_*_GEOJSON.zip; do unzip -q -o -j "$z" '*_douro.geojson' '*_tochiku.geojson' '*_toshisaisei.geojson' '*_koudori.geojson' -d a55/; done
   python3 scripts/build_toshikei.py a55/ OUTDIR
   tippecanoe -q -f -o tiles/toshikei.pmtiles -Z3 -z13 --drop-densest-as-needed --simplification=4 \
-    -L r:OUTDIR/road.geojsonl -L a:OUTDIR/area.geojsonl
+    -L a:OUTDIR/area.geojsonl
 
 layer r（線）: 都市計画道路。m 市区町村コード, n 市区町村名, d 決定・変更の日（わかるものだけ）, s 1=広場
   ※ 整備済みか未着手かはデータに無いので、完成した道路も含む「都市計画で決めた道路の線」
