@@ -31,6 +31,7 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
   - `scripts/build_misc.py` → 駅の乗降客数 `data/passengers.geojson`（S12-24）
   - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・道の駅・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
   - `scripts/semis.py` → 主な半導体工場（手作業、`data/semis.geojson`）
+  - `scripts/breweries.py` → ビール工場・酒蔵・蒸溜所・ワイナリー（OpenStreetMap＋大手ビール工場・ウイスキー蒸溜所の手作業の一覧、`data/breweries.geojson`）
 - 住まい選びの重ね（2026-12-09 追加）
   - `scripts/build_yudo.py` → 立地適正化計画の居住誘導区域・都市機能誘導区域 `tiles/yudo.pmtiles`（6MB）と、データのある市町村 `data/yudo_cities.json`（国土数値情報 A55-24 の `*_ritteki.geojson`）
   - `scripts/build_gakku.py` → 小学校区・中学校区 `tiles/gakku.pmtiles`（24MB、z10–12。A27-23・A32-23、市区町村ごとの利用条件で商用不可などを除く）
