@@ -53,13 +53,21 @@ MAJOR = [
     ('サントリー 京都ビール工場', r'サントリー.*京都ビール', None), ('サントリー 九州熊本工場', r'サントリー.*熊本工場', (130.76, 32.74)),
     ('オリオンビール 名護工場', r'オリオンビール.*名護', (127.983, 26.594)),
 ]
+# 大手のウイスキー蒸溜所（各社の蒸溜所案内から）。k='w' で同じ黄色い輪
+MAJOR_W = [
+    ('サントリー 山崎蒸溜所', r'Yamazaki Distillery|山崎蒸溜所', None), ('サントリー 白州蒸溜所', r'Hakushu Distillery|白州蒸溜所', None),
+    ('サントリー 知多蒸溜所', r'知多蒸溜所|Chita Distillery', (136.845, 35.01)),
+    ('ニッカウヰスキー 余市蒸溜所', r'余市蒸[溜留]所|Yoichi Distillery', None), ('ニッカウヰスキー 宮城峡蒸溜所', r'宮城峡蒸[溜留]所|Miyagikyo Distillery', None),
+    ('キリン 富士御殿場蒸溜所', r'富士御殿場蒸溜所', None),
+]
 BAD = re.compile(r'醤油|しょうゆ|味噌|みそ|醤|酢|みりん|味醂|麹|糀|酵素|通り|前$|販売|酒店|酒舗|酒米店|卸|組合|研究所|物流|銀行|種苗|マクドナルド|道の駅|資料館|記念館|博物館|美術館|ミュージアム|museum|酒蔵通|酒蔵の道|ホール|駐車場|バス|跡|地帯|ギャラリー|酒場|bar\b|Bar|ショップ|shop|Tour|館$|ハウス$', re.I)
 
 
 def ok(t):
     n = t.get('name:ja') or t.get('name') or ''
     if t.get('highway') or t.get('public_transport') or t.get('railway') or t.get('amenity') in ('parking', 'bicycle_rental', 'drinking_water', 'bus_station', 'theatre', 'toilets', 'place_of_worship', 'vending_machine'): return False
-    if t.get('tourism') in ('information', 'viewpoint', 'artwork', 'museum', 'camp_site', 'hotel'): return False
+    if t.get('tourism') in ('information', 'viewpoint', 'artwork', 'museum', 'camp_site', 'hotel') and not \
+            (t.get('tourism') == 'viewpoint' and re.search(r'(蒸[溜留]所|酒造|ワイナリ|醸造所|ブルワリ)$', n)): return False  # 見学できる蒸溜所が viewpoint で登録されていることがある
     if re.search(r'醤油|しょうゆ|味噌|みそ|麹|糀|酢', n) or t.get('craft') == 'soy_sauce' or t.get('product') in ('soy_sauce', 'miso'): return False
     if BAD.search(n) and not t.get('craft') and not t.get('industrial'): return False
     if re.search(r'創業の地|本社|飲料|COFFEE|Coffee|支店|営業所|事務所|物流|研究所|組合|卸|銀行|マクドナルド|Tour|Bar|bar\b|種苗|道の駅', n): return False
@@ -99,7 +107,7 @@ def build(src):
     out, majors = [], {}
     for d in rows.values():
         t = d['t']; n = (t.get('name:ja') or t.get('name') or '').strip()
-        for name, rx, _ in MAJOR:
+        for name, rx, _ in MAJOR + MAJOR_W:
             if re.search(rx, n) and not t.get('highway') and not t.get('public_transport') and t.get('amenity') not in ('biergarten', 'vending_machine'):
                 if name not in majors or t.get('_m2', 0) > majors[name][1]: majors[name] = (d['c'], t.get('_m2', 0))
                 break
@@ -110,15 +118,18 @@ def build(src):
             q = {'n': n, 'k': k}
             if t.get('operator') and t['operator'] != n: q['o'] = t['operator']
             out.append((d['c'], q, t.get('_m2', 0)))
-    for name, rx, pos in MAJOR:
-        if name in majors: out.append((majors[name][0], {'n': name, 'k': 'b', 'big': 1}, 1e9))
-        elif pos: out.append(([pos[0], pos[1]], {'n': name, 'k': 'b', 'big': 1, 'a': 1}, 1e9))
+    for name, rx, pos in MAJOR + MAJOR_W:
+        k = 'w' if (name, rx, pos) in MAJOR_W else 'b'
+        if name in majors: out.append((majors[name][0], {'n': name, 'k': k, 'big': 1}, 1e9))
+        elif pos: out.append(([pos[0], pos[1]], {'n': name, 'k': k, 'big': 1, 'a': 1}, 1e9))
         else: print('見つからない', name)
     # 同じ蔵が点と面の両方で入っていることがあるので、600m 以内で名前が同じ（片方が名前なし）なら一つに
     dist = lambda a, b: math.hypot((a[0] - b[0]) * 91000, (a[1] - b[1]) * 111000)
     out.sort(key=lambda x: -x[2]); kept = []
     for c, q, m in out:
-        if any(dist(c, c2) < (3000 if q2.get('big') else 600) and (q2.get('big') and q['n'][:3] == q2['n'][:3]
+        jp = lambda x: re.search(r'[ぁ-んァ-ン一-龥]', x)
+        if any(dist(c, c2) < 300 and q['k'] == q2['k'] and not (jp(q['n']) and jp(q2['n'])) for c2, q2, _ in kept): continue  # 英語名と日本語名で二重に入っている蔵
+        if any(dist(c, c2) < (3000 if q2.get('big') else 600) and (q2.get('big') and not q.get('big') and q['n'][:3] == q2['n'][:3]
                or q['n'] == q2['n'] or not q['n'] or not q2['n'] or q['n'] in q2['n'] or q2['n'] in q['n']) for c2, q2, _ in kept): continue
         kept.append((c, q, m))
     clean = lambda v: re.sub(r'[<>&"\']', '', v) if isinstance(v, str) else v  # 地図のツールチップにそのまま出すので

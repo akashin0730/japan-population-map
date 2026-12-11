@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 43;
+  const DATA_V = 44;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -506,9 +506,9 @@
         'circle-color': ['match', ['get', 'k'], 'b', '#f59e0b', 's', '#e0f2fe', 'c', '#a3e635', 'w', '#b45309', 'v', '#c026d3', '#a8a29e'],
         'circle-stroke-color': ['case', ['has', 'big'], '#fde047', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'big'], 2.5, 0.8] }, label: 6,
       labelText: ['step', ['zoom'], ['case', ['has', 'big'], ['get', 'n'], ''], 10, ['coalesce', ['get', 'n'], '']],
-      legend: '<span class="k"><i style="background:#f59e0b;box-shadow:0 0 0 2px #fde047"></i>大手のビール工場</span><span class="k"><i style="background:#f59e0b"></i>クラフトビール</span><span class="k"><i style="background:#e0f2fe"></i>日本酒の酒蔵</span><span class="k"><i style="background:#a3e635"></i>焼酎・泡盛</span><span class="k"><i style="background:#b45309"></i>ウイスキー・ジンの蒸溜所</span><span class="k"><i style="background:#c026d3"></i>ワイナリー・シードル</span><div>大手5社（アサヒ・キリン・サッポロ・サントリー・オリオン）のビール工場27か所は各社の公開情報から手作業でまとめた2026年12月時点の目安で、黄色い輪で示します（一部は位置が市町村くらいの目安）。ほかの酒蔵・醸造所・蒸溜所・ワイナリー約670件は OpenStreetMap に登録されたもので、全国の蔵のすべてではありません（日本酒の蔵だけでも全国に約1,100〜1,400あります）。種類は名前などから自動で分けた目安で、九州南部・沖縄の「〜酒造」は焼酎・泡盛としています。</div>',
+      legend: '<span class="k"><i style="background:#f59e0b;box-shadow:0 0 0 2px #fde047"></i>大手のビール工場</span><span class="k"><i style="background:#f59e0b"></i>クラフトビール</span><span class="k"><i style="background:#e0f2fe"></i>日本酒の酒蔵</span><span class="k"><i style="background:#a3e635"></i>焼酎・泡盛</span><span class="k"><i style="background:#b45309"></i>ウイスキー・ジンの蒸溜所</span><span class="k"><i style="background:#b45309;box-shadow:0 0 0 2px #fde047"></i>大手のウイスキー蒸溜所</span><span class="k"><i style="background:#c026d3"></i>ワイナリー・シードル</span><div>大手5社（アサヒ・キリン・サッポロ・サントリー・オリオン）のビール工場27か所と、大手のウイスキー蒸溜所6か所（山崎・白州・知多・余市・宮城峡・富士御殿場）は各社の公開情報から手作業でまとめた2026年12月時点の目安で、黄色い輪で示します（一部は位置が市町村くらいの目安）。ほかの酒蔵・醸造所・蒸溜所・ワイナリー約650件は OpenStreetMap に登録されたもので、全国の蔵のすべてではありません（日本酒の蔵だけでも全国に約1,100〜1,400あります）。種類は名前などから自動で分けた目安で、九州南部・沖縄の「〜酒造」は焼酎・泡盛としています。</div>',
       tip: (p) => `<div class="n">${p.n || ({ b: 'ビールの醸造所', s: '酒蔵', c: '焼酎・泡盛の蔵', w: '蒸溜所', v: 'ワイナリー' }[p.k])}</div>` +
-        `<div class="d">${p.big ? '大手のビール工場' : { b: 'ビール・クラフトビール', s: '日本酒の酒蔵', c: '焼酎・泡盛', w: 'ウイスキー・ジンなどの蒸溜所', v: 'ワイナリー・シードル' }[p.k]}</div>` +
+        `<div class="d">${p.big ? (p.k === 'w' ? '大手のウイスキー蒸溜所' : '大手のビール工場') : { b: 'ビール・クラフトビール', s: '日本酒の酒蔵', c: '焼酎・泡盛', w: 'ウイスキー・ジンなどの蒸溜所', v: 'ワイナリー・シードル' }[p.k]}</div>` +
         (p.o ? `<div class="d">${p.o}</div>` : '') +
         (p.big ? `<div class="d">${p.a ? '位置は市町村くらいの目安・' : '位置：© OpenStreetMap contributors・'}2026年12月時点、各社の公開情報から</div>` : '<div class="d">出典：© OpenStreetMap contributors（種類は名前などからの目安）</div>') },
     stad: { g: 'sport', name: 'スタジアム', chip: '#fde047', src: 'stadiums', attr: 'スタジアム：' + ATTR_OSM + '・プロ野球・Jリーグの本拠地は各リーグの公開情報をもとに作成', minzoom: 0,
