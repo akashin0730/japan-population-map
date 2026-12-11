@@ -500,6 +500,17 @@
         'circle-stroke-color': ['match', ['get', 's'], 'pl', '#22d3ee', 'x', '#64748b', '#0b1220'], 'circle-stroke-width': ['match', ['get', 's'], 'pl', 2, 'x', 1.5, 1.2] }, label: 8,
       legend: '<span class="k"><i style="background:#22d3ee"></i>半導体工場</span><span class="k"><i style="background:#a78bfa"></i>ウエハ・材料</span><span class="k"><i style="background:#fde047"></i>新設・増設の建設中</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #22d3ee"></i>計画</span><span class="k"><i style="background:#64748b"></i>中止・撤退</span><div>主な半導体工場（前工程）とウエハ工場、新設・増設中の工場、約60件を各社の公開情報・報道から手作業でまとめた2026年時点の目安。後工程や小さな工場、製造装置・材料の工場の多くは含みません。位置は市町村くらいの目安。物流倉庫やほかの工場の新設は、商用で使える全国のデータが見つからないため載せていません。</div>',
       tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}</div><div class="d">${p.a}（位置は市町村くらいの目安）</div><div class="d">${{ op: '稼働中', uc: '建設・立ち上げ中', pl: '計画', x: '中止・撤退' }[p.s]}${p.x ? `・${p.x}` : ''}</div><div class="d">各社の公開情報・報道から</div>` },
+    brew: { g: 'ind', name: 'ビール・酒の工場', chip: '#f59e0b', src: 'breweries', attr: 'ビール・酒の工場：' + ATTR_OSM + '・大手ビール工場は各社の公開情報をもとに作成', minzoom: 0,
+      layout: { 'circle-sort-key': ['case', ['has', 'big'], 1, 0] },
+      paint: { 'circle-radius': rz(['case', ['has', 'big'], 4.5, 2], ['case', ['has', 'big'], 11, 6]),
+        'circle-color': ['match', ['get', 'k'], 'b', '#f59e0b', 's', '#e0f2fe', 'c', '#a3e635', 'w', '#b45309', 'v', '#c026d3', '#a8a29e'],
+        'circle-stroke-color': ['case', ['has', 'big'], '#fde047', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'big'], 2.5, 0.8] }, label: 6,
+      labelText: ['step', ['zoom'], ['case', ['has', 'big'], ['get', 'n'], ''], 10, ['coalesce', ['get', 'n'], '']],
+      legend: '<span class="k"><i style="background:#f59e0b;box-shadow:0 0 0 2px #fde047"></i>大手のビール工場</span><span class="k"><i style="background:#f59e0b"></i>クラフトビール</span><span class="k"><i style="background:#e0f2fe"></i>日本酒の酒蔵</span><span class="k"><i style="background:#a3e635"></i>焼酎・泡盛</span><span class="k"><i style="background:#b45309"></i>ウイスキー・ジンの蒸溜所</span><span class="k"><i style="background:#c026d3"></i>ワイナリー・シードル</span><div>大手5社（アサヒ・キリン・サッポロ・サントリー・オリオン）のビール工場27か所は各社の公開情報から手作業でまとめた2026年12月時点の目安で、黄色い輪で示します（一部は位置が市町村くらいの目安）。ほかの酒蔵・醸造所・蒸溜所・ワイナリー約670件は OpenStreetMap に登録されたもので、全国の蔵のすべてではありません（日本酒の蔵だけでも全国に約1,100〜1,400あります）。種類は名前などから自動で分けた目安で、九州南部・沖縄の「〜酒造」は焼酎・泡盛としています。</div>',
+      tip: (p) => `<div class="n">${p.n || ({ b: 'ビールの醸造所', s: '酒蔵', c: '焼酎・泡盛の蔵', w: '蒸溜所', v: 'ワイナリー' }[p.k])}</div>` +
+        `<div class="d">${p.big ? '大手のビール工場' : { b: 'ビール・クラフトビール', s: '日本酒の酒蔵', c: '焼酎・泡盛', w: 'ウイスキー・ジンなどの蒸溜所', v: 'ワイナリー・シードル' }[p.k]}</div>` +
+        (p.o ? `<div class="d">${p.o}</div>` : '') +
+        (p.big ? `<div class="d">${p.a ? '位置は市町村くらいの目安・' : '位置：© OpenStreetMap contributors・'}2026年12月時点、各社の公開情報から</div>` : '<div class="d">出典：© OpenStreetMap contributors（種類は名前などからの目安）</div>') },
     stad: { g: 'sport', name: 'スタジアム', chip: '#fde047', src: 'stadiums', attr: 'スタジアム：' + ATTR_OSM + '・プロ野球・Jリーグの本拠地は各リーグの公開情報をもとに作成', minzoom: 0,
       layout: { 'circle-sort-key': ['case', ['has', 'pro'], 1, 0] },
       paint: { 'circle-radius': rz(['case', ['has', 'pro'], 4.5, 1.8], ['case', ['has', 'pro'], 11, 6]),
