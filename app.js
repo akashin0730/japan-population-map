@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 44;
+  const DATA_V = 45;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -411,6 +411,7 @@
   // g: 並べる行（life 暮らし・ind 産業とエネルギー・geo 地形）、src: data/ のファイル、paint: circle か line の見た目、tip: ツールチップ
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
   const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+  const MAR_B = { rc: 'ザ・リッツ・カールトン', bvl: 'ブルガリ', sr: 'セントレジス', ed: 'エディション', jw: 'JWマリオット', lc: 'ラグジュアリーコレクション', w: 'W ホテル', mh: 'マリオット', sh: 'シェラトン', wi: 'ウェスティン', re: 'ルネッサンス', ac: 'オートグラフ コレクション', tp: 'トリビュート ポートフォリオ', dh: 'デザインホテルズ', cy: 'コートヤード・バイ・マリオット', fp: 'フォーポイント', al: 'アロフト', mx: 'モクシー', acx: 'ACホテル・バイ・マリオット', ff: 'フェアフィールド・バイ・マリオット' };
   const rz = (a, b) => ['interpolate', ['linear'], ['zoom'], 5, a, 13, b];
   const PTS = {
     hosp: { g: 'life', name: '病院', chip: '#f43f5e', src: 'hospitals', attr: ATTR_KSJ('病院（医療機関 2020年）'), minzoom: 0,
@@ -470,6 +471,15 @@
     onsen: { g: 'life', name: '温泉', chip: '#f472b6', src: 'onsen', attr: '温泉：' + ATTR_OSM, minzoom: 0,
       paint: { 'circle-radius': rz(2, 5.5), 'circle-color': '#f472b6', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 11,
       tip: (p) => `<div class="n">${p.n || '温泉'}</div><div class="d">温泉・源泉</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    // マリオット系列のホテル（2026年12月時点の手作業の一覧＋OSMの位置: scripts/marriott.py）
+    marriott: { g: 'life', name: 'マリオット系列ホテル', chip: '#e11d48', src: 'marriott', attr: 'マリオット系列ホテル：マリオット公式サイトなどの公開情報をもとに作成・位置は' + ATTR_OSM, minzoom: 0,
+      layout: { 'circle-sort-key': ['match', ['get', 't'], 'L', 2, 'P', 1, 0] },
+      paint: { 'circle-radius': rz(['match', ['get', 't'], 'L', 4.5, 'P', 3.8, 3], ['match', ['get', 't'], 'L', 10, 'P', 8.5, 7]),
+        'circle-color': ['match', ['get', 't'], 'L', '#facc15', 'P', '#e11d48', '#60a5fa'],
+        'circle-stroke-color': ['case', ['has', 'a'], '#f8fafc', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'a'], 1.6, 1] }, label: 9,
+      legend: '<span class="k"><i style="background:#facc15"></i>ラグジュアリー（リッツ・カールトン、JWマリオットなど）</span><span class="k"><i style="background:#e11d48"></i>プレミアム（マリオット、シェラトン、ウェスティンなど）</span><span class="k"><i style="background:#60a5fa"></i>セレクト（コートヤード、フェアフィールドなど）</span><span class="k"><i style="background:#60a5fa;box-shadow:0 0 0 2px #f8fafc"></i>位置がおおよそ</span><div>マリオット公式サイト（国内134軒と表示）や公開されているホテル一覧から、2026年12月時点の国内113軒を手作業でまとめた目安です（すべてではありません）。位置は OpenStreetMap から。OpenStreetMap に無い24軒は、隣の道の駅の位置か、所在地から決めたおおよその位置（白い輪）です。開業・ブランド変更で変わることがあります。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">${MAR_B[p.b] || ''}・${{ L: 'ラグジュアリー', P: 'プレミアム', S: 'セレクト' }[p.t]}</div><div class="d">${p.ad}</div>` +
+        `<div class="d">${p.a === 2 ? '位置は隣の道の駅・' : p.a ? '位置はおおよそ・' : '位置：© OpenStreetMap contributors・'}2026年12月時点、マリオット公式サイトなどの公開情報から</div>` },
     plant: { g: 'ind', name: '発電所', chip: '#fde047', src: 'power_plants', attr: '発電所：' + ATTR_OSM, minzoom: 0,
       paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['case', ['==', ['get', 's'], 'turbine'], 1.2, ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 2], 0, 1.8, 100, 4, 3000, 10]],
         12, ['case', ['==', ['get', 's'], 'turbine'], 3.5, ['interpolate', ['linear'], ['coalesce', ['get', 'mw'], 2], 0, 4, 100, 9, 3000, 22]]],
