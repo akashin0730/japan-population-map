@@ -58,6 +58,7 @@
       <button data-v="solo" title="65歳以上のひとり暮らし世帯が世帯に占める割合（2020年は国勢調査、2025〜2050年は独自試算）">独居高齢者</button>
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
+      <button data-v="cdb_k" title="建設業の許可のある会社の数・廃業（建設業DB、毎日更新）">建設会社</button>
       <button data-v="build" title="その年に工事が始まった建物の床面積（建築着工統計、市区町村別・用途別）">建築着工</button>
       <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="crime" title="ひったくり・車上ねらい・自転車盗など街頭の窃盗の件数（人口千人あたり、1年間）。都道府県警察の犯罪オープンデータ">犯罪</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="gap" title="次に土地を仕入れる場所の目安：将来の人口・世帯の増減と、地価の上がり方">土地仕入れ</button>
     </div>
@@ -82,6 +83,16 @@
       <button data-v="k_iryo" title="子どもの医療費の助成が何歳まで出るか（通院、2025年4月）">医療費</button>
       <button data-v="k_mig" title="5年間で子ども（2021年の0〜9歳→2026年の5〜14歳）がどれだけ増えたか">子の増減</button>
       <button data-v="k_tfr" title="合計特殊出生率（2018〜2022年）">出生率</button>
+    </div>
+  </div>
+
+  <div class="row base-row" id="cdbRow" hidden>
+    <span class="label">建設業</span>
+    <div class="seg" id="cdbSub">
+      <button data-v="cdb_k" title="建設業の許可のある会社の数を人口千人あたりにしたもの（本店の所在地）">人口あたり</button>
+      <button data-v="cdb_kn" title="建設業の許可のある会社の数（本店の所在地）">会社の数</button>
+      <button data-v="cdb_x" title="直近12か月に廃業・解散した建設会社の数（法人番号の閉鎖、合併を除く）">廃業の数</button>
+      <button data-v="cdb_xr" title="直近12か月の廃業・解散 ÷ 建設関連の会社の数">廃業率</button>
     </div>
   </div>
 
