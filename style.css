@@ -186,3 +186,4 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #shiireSub { flex-wrap: wrap; }
 #shiireSub button { flex: 1 1 30%; }
 #shiireSub #shiirePreset { flex-basis: 100%; border-left: 0; border-top: 1px solid var(--line); color: #fde68a; }
+#tip a { color: #93c5fd; }
