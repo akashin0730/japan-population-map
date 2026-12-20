@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -59,7 +59,17 @@
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
       <button data-v="build" title="その年に工事が始まった建物の床面積（建築着工統計、市区町村別・用途別）">建築着工</button>
-      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="crime" title="ひったくり・車上ねらい・自転車盗など街頭の窃盗の件数（人口千人あたり、1年間）。都道府県警察の犯罪オープンデータ">犯罪</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button>
+      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="crime" title="ひったくり・車上ねらい・自転車盗など街頭の窃盗の件数（人口千人あたり、1年間）。都道府県警察の犯罪オープンデータ">犯罪</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="gap" title="次に土地を仕入れる場所の目安：将来の人口・世帯の増減と、地価の上がり方">土地仕入れ</button>
+    </div>
+  </div>
+
+  <div class="row base-row" id="shiireRow" hidden>
+    <span class="label">仕入れ</span>
+    <div class="seg" id="shiireSub">
+      <button data-v="gap" title="将来の人口の増減（2025年から）と、住宅地の地価の5年間の上がり方を組み合わせた6つの区分">人口×地価</button>
+      <button data-v="hh" title="世帯数が2025年からどれだけ増減するか（分譲・賃貸の需要の目安、独自試算）">世帯の増減</button>
+      <button data-v="lpr" title="住宅地の地価公示・地価調査の地点の、2021→2026年の5年間の変動率の中央値">地価の上がり方</button>
+      <button id="shiirePreset" class="wide" title="人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・洪水・土砂災害をまとめて重ねます">仕入れ用に重ねる</button>
     </div>
   </div>
 
@@ -188,7 +198,7 @@
   </div>
   <div id="lpOpts" hidden>
     <div class="seg small" id="lpColor" role="group" aria-label="地価の色分け">
-      <button data-v="p">価格</button><button data-v="r">1年の変動</button><button data-v="r10">10年の変動</button>
+      <button data-v="p">価格</button><button data-v="r">1年の変動</button><button data-v="r5">5年の変動</button><button data-v="r10">10年の変動</button>
     </div>
     <div id="lpLegend"></div>
     <p class="hint">円/㎡。地価公示は2026年1月1日、都道府県地価調査は2026年7月1日の価格です。点にマウスを乗せると、価格の推移が出ます。</p>
@@ -250,6 +260,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

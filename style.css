@@ -177,3 +177,12 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 #geoLegend .k i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 #busLegend .k i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 #busLegend .k i.ln { border-radius: 0; height: 3px; width: 14px; }
+/* 土地仕入れ：人口×地価の6区分の凡例 */
+.gap-grid { display: grid; gap: 3px; margin: 4px 0 2px; font-size: 11.5px; }
+.gap-grid span { display: flex; align-items: center; gap: 6px; }
+.gap-grid i { width: 14px; height: 10px; border-radius: 2px; flex: none; }
+.gap-grid b { font-weight: 600; white-space: nowrap; }
+.gap-grid em { margin-left: auto; font-style: normal; opacity: 0.6; font-variant-numeric: tabular-nums; }
+#shiireSub { flex-wrap: wrap; }
+#shiireSub button { flex: 1 1 30%; }
+#shiireSub #shiirePreset { flex-basis: 100%; border-left: 0; border-top: 1px solid var(--line); color: #fde68a; }

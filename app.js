@@ -52,8 +52,9 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 45;
+  const DATA_V = 46;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
+  const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
   const BUILD_USES = [
@@ -336,7 +337,7 @@
   const LP_PRICE = [{ v: 10000, c: '#3b0f70', l: '1万円未満' }, { v: 30000, c: '#6a1d84', l: '〜3万' }, { v: 100000, c: '#9c2e7f', l: '〜10万' },
     { v: 300000, c: '#cd4071', l: '〜30万' }, { v: 1000000, c: '#f1605d', l: '〜100万' }, { v: 3000000, c: '#fd9668', l: '〜300万' }, { v: Infinity, c: '#fcfdbf', l: '300万円以上' }];
   const LP_CHG = ['#1d4ed8', '#60a5fa', '#bfdbfe', '#e5e7eb', '#fecaca', '#f87171', '#b91c1c'];
-  const LP_STEPS = { r: [-10, -3, -0.5, 0.5, 3, 10], r10: [-30, -10, -2, 2, 10, 30] };
+  const LP_STEPS = { r: [-10, -3, -0.5, 0.5, 3, 10], r5: [-20, -5, -1, 1, 5, 20], r10: [-30, -10, -2, 2, 10, 30] };
   const LP_USE = { 0: '住宅地', 3: '宅地見込地', 5: '商業地', 9: '工業地', 13: '林地', 20: '林地' };
   let lpLoaded = false;
   function lpColor() {
@@ -365,7 +366,7 @@
       return [c, i === 0 ? `${st[0]}%未満` : i === st.length ? `+${st[st.length - 1]}%以上` : `${st[i - 1] > 0 ? '+' : ''}${st[i - 1]}〜${st[i] > 0 ? '+' : ''}${st[i]}%`];
     });
     $('lpLegend').innerHTML = '<div class="age-bar">' + items.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('') +
-      (state.lpc === 'r10' ? '<span><i style="background:#64748b"></i>10年前の価格なし</span>' : '') + '</div>';
+      (state.lpc === 'r10' || state.lpc === 'r5' ? `<span><i style="background:#64748b"></i>${state.lpc === 'r5' ? 5 : 10}年前の価格なし</span>` : '') + '</div>';
   }
   function lpTip(e) {
     if (!state.lp || !map.getLayer('lp-pt')) return false;
@@ -976,7 +977,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'crime', 'blank', ...KIDS_KEYS].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'crime', 'blank', ...KIDS_KEYS, ...SHIIRE_KEYS].includes(p[2])) state.metric = p[2];
     if (p[2] && p[2].startsWith('clim')) {
       const [, v, sc] = p[2].split('.');
       state.metric = 'clim';
@@ -995,7 +996,7 @@
     if (p[7]) state.hazards = p[7].split(',').filter((h) => HAZARDS.some((z) => z.id === h));
     if (p[8] && p[8] !== '-') state.transport = p[8].split(',').filter((h) => TRANSPORT.some((z) => z.id === h));
     if (p[10] && p[10] !== '-') state.infra = p[10].split(',').filter((h) => INFRA.some((z) => z.id === h));
-    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); state.chome = !p[9].includes('k'); state.lp = p[9].includes('p'); state.lpc = p[9].includes('Q') ? 'r10' : p[9].includes('q') ? 'r' : 'p'; }
+    if (p[9]) { state.bldg = p[9].includes('b'); state.age = p[9].includes('a'); state.labels = p[9].includes('l'); state.chome = !p[9].includes('k'); state.lp = p[9].includes('p'); state.lpc = p[9].includes('Q') ? 'r10' : p[9].includes('v') ? 'r5' : p[9].includes('q') ? 'r' : 'p'; }
     if (p.length >= 7) return { zoom: +p[4], center: [+p[6], +p[5]] };
     return null;
   }
@@ -1125,6 +1126,24 @@
       stops: [0, 8, 10, 12, 14, 16, 18, 20, 25, 30],
       colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d', '#3b0a0a'],
       fmt: (v) => v + '%',
+    },
+    hh: {
+      title: '世帯数の増減（2025年から）',
+      stops: [-99, -30, -20, -10, -5, 0, 5, 10, 20],
+      colors: ['#7f1d1d', '#b91c1c', '#ea580c', '#f59e0b', '#fde68a', '#e5e7eb', '#93c5fd', '#3b82f6', '#1e3a8a'],
+      fmt: (v) => (v > 0 ? '+' : '') + v + '%',
+    },
+    lpr: {
+      title: '住宅地の地価の上がり方（2021→2026年の5年間、地点の中央値）',
+      stops: [-99, -20, -10, -5, 0, 5, 10, 20, 40],
+      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#dbeafe', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d'],
+      fmt: (v) => (v > 0 ? '+' : '') + v + '%',
+    },
+    gap: {
+      title: '人口の増減 × 地価の上がり方',
+      stops: [0, 1.5, 2.5, 3.5, 4.5, 5.5],
+      colors: ['#2563eb', '#22d3ee', '#4ade80', '#f43f5e', '#a8a29e', '#57534e'],
+      fmt: (v) => String(v),
     },
     foreign: {
       title: '外国人住民の割合',
@@ -1387,6 +1406,51 @@
     }
     return soloCache[i];
   }
+  // ---- 土地仕入れの目安（scripts/build_shiire.py）: 世帯の増減（2025年から）、地価の5年間の上昇率（住宅地の中央値）、
+  //      人口の増減と地価の組み合わせ（6区分）。地価は地価公示・都道府県地価調査（国土数値情報 L01・L02、CC BY 4.0）
+  const isShiire = () => SHIIRE_KEYS.includes(state.metric);
+  const isGap = () => state.metric === 'gap';
+  const GAP_CLASSES = [
+    { c: '#2563eb', n: '人口↑・地価↑', d: '伸びている（本命。競争も多い）' },
+    { c: '#22d3ee', n: '人口↑・地価→', d: '伸びしろ（地価がまだ追いついていない）' },
+    { c: '#4ade80', n: '人口↑・地価↓', d: '割安かも（理由を要確認）' },
+    { c: '#f43f5e', n: '人口↓・地価↑', d: 'ズレ（地価が先に上がっている）' },
+    { c: '#a8a29e', n: '人口↓・地価→', d: '横ばい' },
+    { c: '#57534e', n: '人口↓・地価↓', d: '縮んでいる' },
+  ];
+  let shiire = null, shiireLoading = false;
+  const shiireCache = {};
+  const shiireYear = () => Math.min(2050, Math.max(2030, state.year));
+  const shiireIdx = () => (shiire ? shiire.years.indexOf(shiireYear()) : -1);
+  function shiireExpr() {
+    if (!shiire) {
+      if (!shiireLoading) {
+        shiireLoading = true;
+        fetch(`data/shiire.json?v=${DATA_V}`).then((r) => r.json()).then((d) => { shiire = d; syncUI(); render(); });
+      }
+      return -9999;
+    }
+    const k = state.metric, i = shiireIdx(), ck = k === 'lpr' ? k : k + i;
+    if (!shiireCache[ck]) {
+      const e = ['match', ['get', 'code']];
+      for (const [c, o] of Object.entries(shiire.muni)) {
+        const v = k === 'hh' ? o.c[i] : k === 'lpr' ? o.r : o.g[i] || null;
+        if (v != null) e.push(c, v);
+      }
+      e.push(-9999);
+      shiireCache[ck] = e;
+    }
+    return shiireCache[ck];
+  }
+  // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・洪水・土砂災害をまとめて重ねる
+  function shiirePreset() {
+    state.metric = 'gap';
+    state.unit = 'muni';
+    if (state.year < 2030 || state.year > 2050) state.year = 2040;
+    state.lp = true; state.lpc = 'r5';
+    for (const id of ['yudo', 'saikai']) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
+    for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
+  }
   // ---- 気候の将来（独自試算、scripts/build_climate.py）: アメダス平年値（1991〜2020年）を、気象庁リーフレットの
   //      21世紀末の気温上昇（2℃上昇・4℃上昇シナリオ）だけずらして数え直したもの。2025年以前は平年値、2075〜2090年まで選べる
   const isClim = () => state.metric === 'clim';
@@ -1451,7 +1515,7 @@
     }
     return climCache[key];
   }
-  const fixedYear = () => isOld() || (isStat() && !isVac()) || isBuild();
+  const fixedYear = () => isOld() || (isStat() && !isVac()) || isBuild() || state.metric === 'lpr';
   // 指標「白地図」: 色分けを出さず、国土地理院の白地図だけにする
   const isBlank = () => state.metric === 'blank';
 
@@ -1513,7 +1577,7 @@
     }
     return estCache[i];
   }
-  const muniOnly = () => isClim() || isSolo() || isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
+  const muniOnly = () => isShiire() || isClim() || isSolo() || isWork() || isSho() || isFiscal() || isRisk() || isOld() || isStat() || isBuild() || isBlank();
   const showMesh = () => state.unit === 'mesh' && !muniOnly();
 
   const areaKey = (layer) => (layer === 'muni' ? 'area' : 'a');
@@ -1525,6 +1589,7 @@
     if (isSho()) return shoExpr();
     if (isWork()) return workExpr();
     if (isSolo()) return soloExpr();
+    if (isShiire()) return shiireExpr();
     if (isClim()) return climExpr();
     if (isStat()) return statMatch[state.metric] || -9999;
     if (isBuild()) return consExpr();
@@ -1718,13 +1783,15 @@
     const tk = document.querySelector('#yearBox .ticks');
     if (tk) tk.innerHTML = (isClim() ? ['平年値', '2040', '2065', '21世紀末'] : ['1995', '2020', '2045', '2070']).map((t) => `<span>${t}</span>`).join('');
     yearIn.value = state.year;
-    yearOut.textContent = isClim() ? (climYear() || '平年値') : isSolo() ? soloYear() : isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
+    yearOut.textContent = isClim() ? (climYear() || '平年値') : isSolo() ? soloYear() : isShiire() ? shiireYear() : isSho() || isWork() ? Math.max(state.year, 2030) : isVac() ? (state.year < 2030 ? 2023 : Math.min(state.year, 2050)) : state.year;
     const fut = state.year >= FUTURE_FROM;
     kind.textContent = fut ? '推計' : '実績';
     kind.classList.toggle('future', fut);
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
     $('kidsRow').hidden = !isKids();
+    $('shiireRow').hidden = !isShiire();
+    for (const b of $('shiireSub').querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
     $('climRow').hidden = !isClim();
@@ -1751,6 +1818,10 @@
       kind.textContent = '推計';
       kind.classList.toggle('future', true);
     }
+    if (isShiire()) {
+      kind.textContent = '推計';
+      kind.classList.toggle('future', true);
+    }
     if (isSolo()) {
       kind.textContent = state.year > 2020 ? '独自試算' : '実績';
       kind.classList.toggle('future', state.year > 2020);
@@ -1768,7 +1839,7 @@
       kind.classList.toggle('future', state.year >= 2030);
     }
     for (const g of ['unit', 'metric']) {
-      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids())));
+      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids()) || (g === 'metric' && b.dataset.v === 'gap' && isShiire())));
     }
     for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
     for (const b of $('transport').querySelectorAll('button:not([data-pts])')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
@@ -1781,6 +1852,7 @@
     if (isVac()) state.year = Math.min(2050, Math.max(2025, state.year));
     if ((isSho() || isWork()) && state.year < 2030) state.year = 2050;
     if (isSolo()) state.year = soloYear();
+    if (isShiire()) state.year = shiireYear();
     if (!isClim() && state.year > 2070) state.year = 2070;
     if (isClim() && state.year < 2015) state.year = 2015;
     if (fixedYear()) stop();
@@ -1831,6 +1903,15 @@
     hideTip();
   });
 
+  $('shiireSub').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.id === 'shiirePreset') shiirePreset();
+    else state.metric = b.dataset.v;
+    setYear(state.year);
+    hideTip();
+  });
+
   let timer = null;
   $('play').addEventListener('click', () => {
     if (timer) { stop(); return; }
@@ -1851,6 +1932,7 @@
 
   function drawLegend() {
     if (isBlank()) { $('legend').innerHTML = '<div class="note">色分けなし（背景：国土地理院の白地図・陰影起伏図・川）。災害・交通・建物などを重ねて見るときに使えます。</div>'; return; }
+    if (isGap()) { $('legend').innerHTML = gapLegend(); return; }
     const s = scale();
     const title = state.metric === 'change' ? `増減率（${state.base}年比）`
       : isFiscal() ? (fiscalEstIdx() >= 0 ? `財政力指数の目安（${state.year}年・独自試算）` : `財政力指数（${fiscal ? fyLabel(fiscal.latest) : ''}・市区町村）`) : isBuild() ? buildTitle() : s.title;
@@ -1892,11 +1974,26 @@
       (state.metric === 'k_tfr' ? '<div class="note">厚生労働省「人口動態保健所・市区町村別統計」の2018〜2022年の値（ベイズ推定値）。全国 1.33。</div>' : '') +
       (state.metric === 'migr' ? '<div class="note">2025年の1年間に、国内のほかの市区町村から引っ越してきた日本人から、出ていった日本人を引いた数を人口千人あたりにしたもの（‰）。青いほど人が移り住んでいる町です。人口の少ない町は数人の差で大きく振れます。</div>' : '') +
       (isBuild() ? buildNote() : '') +
+      (state.metric === 'hh' ? `<div class="note">2025年から${shiireYear()}年までの世帯数の増減（独自試算）。全国 ${shiire ? fmtPct(shiire.nation.c[shiireIdx()]) : ''}。` +
+        '人口が減っても1世帯の人数が減るので、世帯数はしばらく増える町が多くなります。将来推計人口を、社人研「日本の世帯数の将来推計（2024年推計）」の1世帯あたり人数の見通しで割って出しました。分譲・賃貸の需要のおおよその目安です。</div>' : '') +
+      (state.metric === 'lpr' ? `<div class="note">市区町村の中の住宅地の地点（地価公示 2026年1月・都道府県地価調査 2026年7月）で、5年前からの変動率の真ん中の値。全国の地点の中央値 ${shiire ? fmtPct(shiire.nation.r) : ''}。` +
+        '地点が少ない町は1〜2地点で決まるので振れやすく、地点のない町は灰色です。商業地の値と一番上がった地点はマウスを乗せると出ます。地点ごとの値は「土地」の「地価」で見られます。</div>' : '') +
       (isClim() ? climNote() : '') +
       (isOld() ? `<div class="note">2023年10月時点。1981年6月より前の旧耐震基準の目安です（1981年築は含みません）。全国 ${housing ? housing.nation : ''}%。` +
         '人口1万5千人未満の町村は調査の対象外で灰色です。</div>' : '');
   }
 
+  const fmtPct = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`);
+  function gapLegend() {
+    const i = shiireIdx(), n = [0, 0, 0, 0, 0, 0];
+    if (shiire) for (const o of Object.values(shiire.muni)) if (o.g[i]) n[o.g[i] - 1]++;
+    const th = shiire ? shiire.th : [-5, 5];
+    return `<div class="title">人口の増減（2025→${shiireYear()}年）× 住宅地の地価（2021→2026年）</div>` +
+      '<div class="gap-grid">' + GAP_CLASSES.map((g, k) => `<span><i style="background:${g.c}"></i><b>${g.n}</b> ${g.d}${shiire ? `<em>${n[k]}</em>` : ''}</span>`).join('') + '</div>' +
+      `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。灰色は地価の地点がない町。` +
+      '赤い「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
+      '「仕入れ用に重ねる」を押すと、地価の点・居住誘導区域・再開発・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
+  }
   function crimeNote() {
     const ys = stats && stats.crime ? Object.values(stats.crime.years) : [];
     const n = ys.length, yr = [...new Set(ys)].sort().join('・');
@@ -2105,6 +2202,29 @@
       if (pv) lines.push(`${p.pref} ${pv.v[i]}%／全国 ${solo.nation.v[i]}%`);
       if (i) lines.push('独自試算の目安');
       return { main: `${o.v[i]}%（${y}年）`, lines };
+    }
+    if (isShiire()) {
+      const o = shiire && shiire.muni[p.code], i = shiireIdx();
+      if (!o) return { main: 'データなし', lines: [] };
+      const y = shiire.years[i], f = (n) => n.toLocaleString('ja-JP');
+      const lines = [];
+      if (isGap()) {
+        lines.push(`人口 2025→${y}年 ${fmtPct(o.p[i])}`);
+      } else if (state.metric !== 'hh') lines.push(`人口 2025→2050年 ${fmtPct(o.p[o.p.length - 1])}・世帯数 ${fmtPct(o.c[o.c.length - 1])}`);
+      lines.push(`世帯数 2025年 ${f(o.h[1])} → ${y}年 約${f(o.h[i + 2])}（${fmtPct(o.c[i])}）`);
+      if (o.r != null) {
+        lines.push(`住宅地の地価 5年 ${fmtPct(o.r)}・1年 ${fmtPct(o.r1)}（${o.n}地点の中央値）`);
+        if (o.rc != null) lines.push(`商業地の地価 5年 ${fmtPct(o.rc)}（${o.nc}地点）`);
+        if (o.t && o.n > 1) lines.push(`<span class="sm">一番上がった住宅地：${o.t[0]}（${fmtPct(o.t[1])}、${f(o.t[2])}円/㎡）</span>`);
+      } else lines.push('地価公示・地価調査の住宅地の地点なし');
+      const pv = shiire.pref[p.pref];
+      if (pv) lines.push(`${p.pref} 世帯 ${fmtPct(pv.c[i])}・地価 ${fmtPct(pv.r)}／全国 世帯 ${fmtPct(shiire.nation.c[i])}・地価 ${fmtPct(shiire.nation.r)}`);
+      if (isGap()) {
+        const g = GAP_CLASSES[o.g[i] - 1];
+        return { main: g ? `${g.n}：${g.d.replace(/（.*/, '')}` : '地価の地点なし', lines };
+      }
+      if (state.metric === 'hh') return { main: `世帯数 ${fmtPct(o.c[i])}（${y}年）`, lines };
+      return { main: o.r != null ? `住宅地の地価 5年で ${fmtPct(o.r)}` : '地価の地点なし', lines };
     }
     if (isWork()) {
       const o = work && work.muni[p.code], i = workIdx();
@@ -2496,7 +2616,7 @@
       d.lines = d.lines.concat(df ? [`人口集中地区（DID）の中：${df.properties.n}のDID 人口 ${df.properties.p.toLocaleString('ja-JP')}人・${df.properties.d.toLocaleString('ja-JP')}人/km²（2020年）`] : ['人口集中地区（DID）の外']);
     }
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', crime: '街頭犯罪（窃盗7手口）・都道府県警察の犯罪オープンデータ', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isShiire() ? { gap: `人口（2025→${shiireYear()}年・推計）× 地価（2021→2026年）`, hh: `世帯数 2025→${shiireYear()}年（独自試算）`, lpr: '地価公示・都道府県地価調査（2021→2026年）' }[state.metric] : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', crime: '街頭犯罪（窃盗7手口）・都道府県警察の犯罪オープンデータ', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     const ch = chomeAt(e.point, fm);
     tip.innerHTML = `<div class="n">${title}</div>` + (ch ? `<div class="ch">${ch}</div>` : '') + `<div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
@@ -2513,7 +2633,7 @@
 
   function writeHash() {
     const c = map.getCenter();
-    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.chome ? '' : 'k') + (state.lp ? 'p' + ({ r: 'q', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
+    const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.chome ? '' : 'k') + (state.lp ? 'p' + ({ r: 'q', r5: 'v', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : isClim() ? `clim.${state.cvar}.${state.cscen}` : state.metric;
     const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
