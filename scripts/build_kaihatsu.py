@@ -20,6 +20,7 @@ dev_hotel.json: {"f": [列名], "d": [[名前, 経度, 緯度, 市区町村コ�
   pop    30km 以内の人口（2020年、1kmメッシュの合計、千人）
   pop10  10km 以内の人口（同じ、千人）
   ff     2km 以内にフェアフィールド・バイ・マリオット（道の駅プロジェクト）があれば 1
+  pl     所在地（都道府県＋市町村、道の駅の一覧にあれば）
 dev_town.json: {"f": [...], "d": [[メッシュコード, 市区町村コード, 値...], ...]}（2020年の人口が1,000人以上の1kmメッシュ）
   pop    2020年の人口
   g40    2020→2040年の人口の増減（%）
@@ -31,6 +32,7 @@ dev_town.json: {"f": [...], "d": [[メッシュコード, 市区町村コード,
 """
 import glob, json, math, statistics as st, sys
 
+import gzip
 import numpy as np
 import shapefile
 from scipy.spatial import cKDTree
@@ -82,19 +84,23 @@ def read_mesh(folder):
             if p20 <= 0:
                 continue
             # 市区町村の境にかかるメッシュは "20207_20541" のようにつながっているので、最初の市区町村にする
-            rows.append((rec[ix['MESH_ID']], rec[ix['SHICODE']].split('_')[0], p20, rec[ix['PTN_2040']] or 0,
-                         rec[ix['PTB_2025']] or 0, rec[ix['PTB_2040']] or 0, rec[ix['PTN_2025']] or 0))
+            g = lambda k: rec[ix[k]] or 0
+            rows.append((rec[ix['MESH_ID']], rec[ix['SHICODE']].split('_')[0], p20, g('PTN_2040'),
+                         g('PTB_2025'), g('PTB_2040'), g('PTN_2025'),
+                         # 65歳以上・75歳以上、20〜39歳（5歳階級 PT04〜PT07）
+                         g('PTC_2025'), g('PTC_2040'), g('PTD_2040'),
+                         sum(g(f'PT{i:02d}_2025') for i in range(4, 8)), sum(g(f'PT{i:02d}_2040') for i in range(4, 8))))
     return rows
 
 
-def land_points(l01, l02):
-    """住宅地（用途 000）の [経度, 緯度, 5年の変動率, 価格]"""
+def land_points(l01, l02, want='000'):
+    """用途 want（000 住宅地、009 工業地）の [経度, 緯度, 5年の変動率, 価格]"""
     out = []
     for path, pre, hi, cols in ((l01, 'L01', 62, (2, 8, 7)), (l02, 'L02', 56, (1, 6, 5))):
         for f in json.load(open(path, encoding='utf-8'))['features']:
             q = f['properties']
             use, price, year = (q[f'{pre}_{c:03d}'] for c in cols)
-            if use != '000' or not price:
+            if use != want or not price:
                 continue
             hist = [q[f'{pre}_{i:03d}'] for i in range(hi, hi + 44)]
             i = year - 5 - 1983
@@ -104,6 +110,42 @@ def land_points(l01, l02):
             x, y = f['geometry']['coordinates'][:2]
             out.append((x, y, 100 * (price / old - 1), price))
     return out
+
+
+def road_points(path='tiles/roads.pmtiles', z=11):
+    """道路交通センサス（交通量）と重要物流道路の線を、ズーム11のタイルから点に分けて取り出す。
+    戻り値: 交通量 [(経度, 緯度, 24時間交通量)], 重要物流道路 [(経度, 緯度)]"""
+    import mapbox_vector_tile
+    from pmtiles.reader import Reader, MmapSource, all_tiles
+    trf, logi = [], []
+    with open(path, 'rb') as fh:
+        for (tz, tx, ty), data in all_tiles(MmapSource(fh)):
+            if tz != z:
+                continue
+            try:
+                data = gzip.decompress(data)
+            except OSError:
+                pass
+            t = mapbox_vector_tile.decode(data)
+            for name, out in (('c', trf), ('l', logi)):
+                lay = t.get(name)
+                if not lay:
+                    continue
+                ext = lay.get('extent', 4096)
+                for f in lay['features']:
+                    g = f['geometry']
+                    lines = [g['coordinates']] if g['type'] == 'LineString' else g['coordinates'] if g['type'] == 'MultiLineString' else []
+                    v = f['properties'].get('t') if name == 'c' else None
+                    if name == 'c' and not v:
+                        continue
+                    for ln in lines:
+                        for px, py in ln[::2]:
+                            n = 2 ** z
+                            lon = (tx + px / ext) / n * 360 - 180
+                            yy = (ty + 1 - py / ext) / n  # MVT の y は下から（mapbox_vector_tile の既定）
+                            lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * yy))))
+                            out.append((lon, lat, v) if name == 'c' else (lon, lat))
+    return trf, logi
 
 
 def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
@@ -117,6 +159,9 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     mxyz = xyz(mc[:, 0], mc[:, 1])
     mt = cKDTree(mxyz)
     mpop = np.array([m[2] for m in mesh])
+    mp40 = np.array([m[3] for m in mesh])
+    mw25 = np.array([m[4] for m in mesh])
+    tour_names = {}
 
     # ---- 道の駅ホテル
     # OSM では同じ道の駅が点と面で2回出てくることがあるので、同じ名前で1km以内のものは1つにする
@@ -152,10 +197,12 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
         x, y = f['geometry']['coordinates'][:2]
         rows.append([f['properties']['n'], round(x, 5), round(y, 5), mesh[mi[k]][1],
                      int(sight[k]), int(ski[k]), int(onsen[k]), int(golf[k]), int(hotel[k]),
-                     round(float(ic[k]), 1), round(float(gate[k]), 1), round(pop30[k] / 1000, 1), round(pop10[k] / 1000, 1), int(ffd[k] <= 2)])
-    json.dump({'f': ['n', 'x', 'y', 'c', 'sight', 'ski', 'onsen', 'golf', 'hotel', 'ic', 'gate', 'pop', 'pop10', 'ff'], 'd': rows},
+                     round(float(ic[k]), 1), round(float(gate[k]), 1), round(pop30[k] / 1000, 1), round(pop10[k] / 1000, 1), int(ffd[k] <= 2),
+                     # 所在地（国交省の一覧にある都道府県・市町村。OSM の一覧では空）
+                     (f['properties'].get('p', '') + ' ' + f['properties'].get('m', '')).strip()])
+    json.dump({'f': ['n', 'x', 'y', 'c', 'sight', 'ski', 'onsen', 'golf', 'hotel', 'ic', 'gate', 'pop', 'pop10', 'ff', 'pl'], 'd': rows},
               open('data/dev_hotel.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-    print(len(rows), 'michi; ff', sum(r[-1] for r in rows))
+    print(len(rows), 'michi; ff', sum(r[-2] for r in rows))
 
     # ---- 住宅・街
     sts = gj('station')
@@ -172,8 +219,22 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     pnear = paxt.query_ball_point(kq, 3)
     l3 = lpt.query_ball_point(kq, 3)
     l5 = lpt.query_ball_point(kq, 5)
+    # 高齢者施設・商業施設・単身向け賃貸の材料
+    hosd, _ = tree(coords(gj('hospitals'))).query(kq)
+    care3 = tree([f['geometry']['coordinates'][:2] for f in gj('care')]).query_ball_point(kq, 3)
+    shops = [(o['x'], o['y']) for o in tour if o['k'] == 'shop']
+    sht = tree(shops)
+    shd, _ = sht.query(kq)
+    sh2 = sht.query_ball_point(kq, 2)
+    univs = [o for o in tour if o['k'] == 'univ']
+    tour_names['univ'] = [o['n'] for o in univs]
+    un5 = tree([(o['x'], o['y']) for o in univs]).query_ball_point(kq, 5)
+    m5 = mt.query_ball_point(kq, 5)
+    trf, logi = road_points()
+    print(len(trf), 'traffic pts', len(logi), 'logistics road pts', len(shops), 'shops', len(univs), 'univ')
+    tr1 = tree([(t[0], t[1]) for t in trf]).query_ball_point(kq, 1)
     for j, i in enumerate(keep):
-        code, shi, p20, p40, w25, w40, p25 = mesh[i]
+        code, shi, p20, p40, w25, w40, p25 = mesh[i][:7]
         # 15〜64歳は 2020 年の値が無いので、2025→2040 の増減を使う
         g40 = round(100 * (p40 / p20 - 1), 1)
         wg = round(100 * (w40 / w25 - 1), 1) if w25 else None
@@ -182,10 +243,63 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
         ids = l3[j] or l5[j]
         lpr = round(st.median(lp[k][2] for k in ids), 1) if ids else None
         lpp = int(st.median(lp[k][3] for k in ids)) if ids else None
-        rows.append([code, shi, int(round(p20)), g40, wg, round(float(std[j]), 2), stv, lpr, lpp])
-    json.dump({'f': ['m', 'c', 'pop', 'g40', 'w40', 'st', 'stv', 'lpr', 'lpp'], 'd': rows},
+        c25, c40, d40, y25, y40 = mesh[i][7:12]
+        pct = lambda a, b: round(100 * (b / a - 1), 1) if a else None
+        ix5 = m5[j]
+        p5 = mpop[ix5].sum(); p5f = mp40[ix5].sum()
+        univ = len({tour_names['univ'][k] for k in un5[j]})
+        trv = max((trf[k][2] for k in tr1[j]), default=0)
+        rows.append([code, shi, int(round(p20)), g40, wg, round(float(std[j]), 2), stv, lpr, lpp,
+                     pct(c25, c40), int(round(d40)), round(float(hosd[j]), 2), len(care3[j]), round(float(shd[j]), 2), len(sh2[j]),
+                     round(p5 / 1000, 1), pct(p5, p5f), int(trv), pct(y25, y40), int(round(y25)), univ])
+    json.dump({'f': ['m', 'c', 'pop', 'g40', 'w40', 'st', 'stv', 'lpr', 'lpp',
+                     'e65', 'e75', 'hosp', 'care', 'shop', 'comp', 'pop5', 'g5', 'trf', 'y20', 'y20n', 'univ'], 'd': rows},
               open('data/dev_town.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(len(rows), 'town meshes')
+
+    # ---- 物流倉庫・データセンター: 高速ICから4km以内か、154kV以上の変電所から3km以内の、人の少ない（2020年に3,000人以下）1kmメッシュ
+    ics = coords(gj('ic'))
+    subs = [f for f in gj('substations') if (f['properties'].get('v') or 0) >= 154]
+    subt = tree(coords(subs))
+    ict = tree(ics)
+    icd_all, _ = ict.query(mxyz)
+    sbd_all, sbi_all = subt.query(mxyz)
+    keep = [i for i, m in enumerate(mesh) if m[2] <= 3000 and (icd_all[i] <= 4 or sbd_all[i] <= 3)]
+    kq = mxyz[keep]
+    logd, _ = tree(logi).query(kq)
+    inf = gj('infra')
+    portd, _ = tree([f['geometry']['coordinates'][:2] for f in inf if f['properties']['k'] in ('port', 'airport')]).query(kq)
+    m30 = mt.query_ball_point(kq, 30)
+    m10 = mt.query_ball_point(kq, 10)
+    ind = land_points(l01, l02, '009')
+    indt = tree([(p[0], p[1]) for p in ind])
+    i15 = indt.query_ball_point(kq, 15)
+    r5 = lpt.query_ball_point(kq, 5)
+    pls = [f for f in gj('power_plants') if f['properties'].get('mw')]
+    plt_ = tree(coords(pls))
+    pl30 = plt_.query_ball_point(kq, 30)
+    metro, _ = tree([(139.7671, 35.6812), (135.4959, 34.7025)]).query(kq)
+    dcs = gj('datacenters')
+    dc20 = tree(coords(dcs)).query_ball_point(kq, 20)
+    clim = json.load(open('data/climate.json'))['muni']
+    rows = []
+    for j, i in enumerate(keep):
+        code, shi, p20 = mesh[i][:3]
+        if ind and i15[j]:
+            lpv, lpk = int(st.median(ind[k][3] for k in i15[j])), 0
+        elif r5[j]:
+            lpv, lpk = int(st.median(lp[k][3] for k in r5[j])), 1
+        else:
+            lpv, lpk = None, None
+        sb = subs[sbi_all[i]]['properties']
+        tm = clim.get(shi, {}).get('temp')
+        rows.append([code, shi, int(round(p20)), round(float(icd_all[i]), 1), round(float(logd[j]), 1),
+                     round(mpop[m30[j]].sum() / 1000), round(mw25[m10[j]].sum() / 1000, 1), lpv, lpk, round(float(portd[j]), 1),
+                     round(float(sbd_all[i]), 1), sb.get('v'), int(sum(pls[k]['properties']['mw'] for k in pl30[j])),
+                     round(float(metro[j])), tm[0] if tm else None, len(dc20[j])])
+    json.dump({'f': ['m', 'c', 'pop', 'ic', 'logi', 'pop30', 'w10', 'lp', 'lpk', 'port', 'sub', 'subv', 'pw', 'metro', 'temp', 'dc'], 'd': rows},
+              open('data/dev_ind.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    print(len(rows), 'industrial meshes')
 
 
 if __name__ == '__main__':
