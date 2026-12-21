@@ -1957,6 +1957,7 @@
         '<br><b>探し方の目安：</b>青い町（人口も地価も伸びる）や水色の町（伸びしろ）の中で、緑の居住誘導区域の内側にあり、洪水・土砂災害の色がかからず、競合の点がまだ少ない場所が候補です。オレンジの町（人口が減るのに地価が上がっている）は理由を確かめてから、赤い町（人口も地価も下がる）は慎重に。点や面にマウスを乗せると中身が出ます。'
       : '「判断材料をまとめて表示」を押すと、土地を仕入れるか考えるときに見たいもの（地価の点・居住誘導区域・再開発・競合の開発計画・洪水・土砂災害）を、この色分けの上に一度に出します。もう一度押すと消えます。';
     $('shiirePreset').setAttribute('aria-pressed', String(presetOn()));
+    placeYearLegend();
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
     $('climRow').hidden = !isClim();
@@ -2075,6 +2076,16 @@
     setYear(state.year);
     hideTip();
   });
+
+  // 開発欄の「土地仕入れ」「建設業」を選んでいるときは、年のスライダーと凡例を開発欄の中（切り替え行のすぐ下）に移す。
+  // スマホで押したボタンから離れた上のほうに出ないようにするため。ほかの指標では元の場所（指標の下）に戻す
+  function placeYearLegend() {
+    const inDev = isShiire() || isCdb();
+    const before = !inDev ? $('devSection') : isShiire() ? $('shiireHelp') : $('devBox');
+    if ($('legend').nextElementSibling === before && $('yearBox').nextElementSibling === $('legend')) return;
+    before.parentNode.insertBefore($('yearBox'), before);
+    before.parentNode.insertBefore($('legend'), before);
+  }
 
   // 開発欄の「土地仕入れ」「建設業」は市区町村の色分け（指標）を切り替える。もう一度押すと白地図に戻す
   $('devMetric').addEventListener('click', (ev) => {
