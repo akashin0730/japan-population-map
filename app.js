@@ -2446,7 +2446,10 @@
         if (k === 'cdb_k' || k === 'cdb_kn') lines.push(`人口千人あたり ${p.pref} ${per(ps)}社／全国 ${per(ns)}社`);
         else lines.push(`廃業率 ${p.pref} ${rate(ps)}%／全国 ${rate(ns)}%`);
         lines.push('出典：建設業DB（法人番号・建設業許可などから）');
-        lines.push(`<b>${HOVER ? 'クリック' : 'もう一度タップ'}で建設業DBの${k === 'cdb_x' || k === 'cdb_xr' ? '廃業' : '会社'}の一覧を開く</b>`);
+        const lw = k === 'cdb_x' || k === 'cdb_xr' ? '廃業' : '会社';
+        // スマホは説明の中のリンクを押して開く（説明はマウスに付いて動かないので、押せるようにしてある）
+        lines.push(HOVER ? `<b>クリックで建設業DBの${lw}の一覧を開く</b>`
+          : `<a class="cdb-link" href="${cdbUrl(p, o)}" target="_blank" rel="noopener">建設業DBで${lw}の一覧を開く ›</a>`);
         const main = { cdb_k: `人口千人あたり ${o.v}社`, cdb_kn: `許可のある会社 ${n(o.v)}社`, cdb_x: `廃業・解散 ${n(o.v)}件（12か月）`, cdb_xr: `廃業率 ${o.v}%` }[k];
         return { main, lines };
       }
@@ -2780,6 +2783,12 @@
   // 「建設会社」の色分けのとき、市区町村を押すと建設業DBでその市区町村の会社（廃業は廃業）の一覧を開く。
   // スマホは1回目のタップで説明が出るので、同じ市区町村をもう一度タップしたら開く
   let cdbTap = null;
+  function cdbUrl(p, o) {
+    // 区割りが変わった政令市（浜松市）は区ではなく市全体の一覧
+    const name = o && o.w ? p.name.replace(/^(.+?市).+区$/, '$1') : p.name;
+    const what = state.metric === 'cdb_x' || state.metric === 'cdb_xr' ? '廃業' : '建設業許可業者';
+    return CDB_HOME + '?q=' + encodeURIComponent(`${p.pref}${name}の${what}`);
+  }
   map.on('click', (e) => {
     if (!isCdb()) return;
     const hit = map.queryRenderedFeatures(e.point).find((f) => /-pt$/.test(f.layer.id) && f.layer.id !== 'muni-fill');
@@ -2789,10 +2798,9 @@
     const p = fm.properties, o = stats && stats[state.metric] && stats[state.metric].muni[p.code];
     if (!HOVER && cdbTap !== p.code) { cdbTap = p.code; return; }
     cdbTap = null;
-    // 区割りが変わった政令市（浜松市）は区ではなく市全体の一覧
-    const name = o && o.w ? p.name.replace(/^(.+?市).+区$/, '$1') : p.name;
-    const what = state.metric === 'cdb_x' || state.metric === 'cdb_xr' ? '廃業' : '建設業許可業者';
-    window.open(CDB_HOME + '?q=' + encodeURIComponent(`${p.pref}${name}の${what}`), '_blank', 'noopener');
+    const url = cdbUrl(p, o);
+    // ブラウザがポップアップを止めたときは、同じタブで開く
+    if (!window.open(url, '_blank', 'noopener') && !HOVER) location.href = url;
   });
   map.on('click', 'dc-pt', (e) => {
     const src = e.features[0] && e.features[0].properties.src;
@@ -2846,7 +2854,8 @@
     tip.style.left = x + 'px';
     tip.style.top = yy + 'px';
   });
-  map.on('mouseout', hideTip);
+  // スマホで説明の中のリンク（建設業DBの一覧）を押すとき、地図から指が出たとみなされて説明が消えないようにする
+  map.on('mouseout', (e) => { const to = e.originalEvent && e.originalEvent.relatedTarget; if (to && tip.contains(to)) return; hideTip(); });
 
   // ---- 開発候補（scripts/build_kaihatsu.py）: 道の駅ごと（ホテル）・1kmメッシュごと（住宅・街）に材料の値を持ち、
   //      材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均したものを点数にする。重みは画面で変えられる
