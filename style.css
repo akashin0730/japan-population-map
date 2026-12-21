@@ -231,3 +231,5 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 
 /* 建設会社: スマホで説明の中から建設業DBの一覧を開くリンク（説明は pointer-events: none なので、これだけ押せるようにする） */
 #tip a.cdb-link { pointer-events: auto; display: inline-block; margin-top: 4px; padding: 6px 10px; border-radius: 6px; background: #4338ca; color: #fff; font-weight: 700; text-decoration: none; }
+.dev-groups { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.dev-sub { font-size: 11px; color: var(--muted, #94a3b8); margin-top: 2px; }
