@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 52;
+  const DATA_V = 53;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -412,6 +412,7 @@
   // g: 並べる行（life 暮らし・ind 産業とエネルギー・geo 地形）、src: data/ のファイル、paint: circle か line の見た目、tip: ツールチップ
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
   const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+  const GENSEN_ATTR = '温泉の源泉：<a href="https://www.gsj.jp/Map/JP/geothermal_resources.html" target="_blank" rel="noopener">産総研 地質調査総合センター「日本温泉・鉱泉分布図及び一覧（第2版）」</a>（金原・長谷川, 2005）を加工して作成';
   const MAR_B = { rc: 'ザ・リッツ・カールトン', bvl: 'ブルガリ', sr: 'セントレジス', ed: 'エディション', jw: 'JWマリオット', lc: 'ラグジュアリーコレクション', w: 'W ホテル', mh: 'マリオット', sh: 'シェラトン', wi: 'ウェスティン', re: 'ルネッサンス', ac: 'オートグラフ コレクション', tp: 'トリビュート ポートフォリオ', dh: 'デザインホテルズ', cy: 'コートヤード・バイ・マリオット', fp: 'フォーポイント', al: 'アロフト', mx: 'モクシー', acx: 'ACホテル・バイ・マリオット', ff: 'フェアフィールド・バイ・マリオット' };
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rz = (a, b) => ['interpolate', ['linear'], ['zoom'], 5, a, 13, b];
@@ -477,6 +478,19 @@
     onsen: { g: 'life', name: '温泉', chip: '#f472b6', src: 'onsen', attr: '温泉：' + ATTR_OSM, minzoom: 0,
       paint: { 'circle-radius': rz(2, 5.5), 'circle-color': '#f472b6', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 11,
       tip: (p) => `<div class="n">${p.n || '温泉'}</div><div class="d">温泉・源泉</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    // 温泉の源泉：産総研 GT-2「日本温泉・鉱泉分布図及び一覧（第2版）」4,536か所（1997年までのデータ: scripts/gensen.py）
+    gensen: { g: 'life', name: '温泉の源泉', chip: '#ef4444', src: 'gensen', attr: GENSEN_ATTR, minzoom: 0,
+      paint: { 'circle-radius': rz(['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'q'], 0]], 0, 1.8, 100, 6.5], ['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'q'], 0]], 0, 4, 100, 14]),
+        'circle-color': ['case', ['!', ['has', 't']], '#94a3b8', ['step', ['get', 't'], '#60a5fa', 25, '#facc15', 34, '#fb923c', 42, '#ef4444']],
+        'circle-opacity': 0.85, 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.7 }, label: 10,
+      legend: '<span class="k"><i style="background:#ef4444"></i>42℃以上（高温泉）</span><span class="k"><i style="background:#fb923c"></i>34〜42℃（温泉）</span><span class="k"><i style="background:#facc15"></i>25〜34℃（低温泉）</span><span class="k"><i style="background:#60a5fa"></i>25℃未満（冷鉱泉）</span><span class="k"><i style="background:#94a3b8"></i>温度不明</span><div>色は湧き出すお湯の温度（良い・悪いではありません）、円の大きさは湧出量。産業技術総合研究所 地質調査総合センターの「日本温泉・鉱泉分布図及び一覧（第2版）」の 4,536か所で、1997年までに集めたデータです（それ以降の新しい温泉は入っていません。市町村名も当時のもの）。源泉がいくつもある温泉地は代表的な源泉に湧出量の合計を書いています。位置は40万分の1の地図から読み取ったもので、数百m〜1kmほどずれることがあります。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">温泉・鉱泉の源泉・${p.m}（1997年当時の市町村）</div>` +
+        (p.t != null ? `<div class="v sm">${p.t}℃</div><div class="d">${p.t >= 42 ? '高温泉' : p.t >= 34 ? '温泉' : p.t >= 25 ? '低温泉' : '冷鉱泉（25℃未満）'}</div>` : '<div class="d">温度：不明</div>') +
+        (p.q != null ? `<div class="d">湧出量 毎分 ${p.q.toLocaleString('ja-JP')}L</div>` : '') +
+        (p.ph != null ? `<div class="d">pH ${p.ph}（${p.ph < 3 ? '強い酸性' : p.ph < 6 ? '酸性' : p.ph < 7.5 ? '中性' : p.ph < 8.5 ? '弱アルカリ性' : 'アルカリ性'}）</div>` : '') +
+        (p.d != null ? `<div class="d">${p.d === 0 ? '自然に湧き出す源泉' : `掘った深さ ${p.d.toLocaleString('ja-JP')}m`}</div>` : '') +
+        (p.s ? `<div class="d">泉質：${p.k ? p.k + '（' + p.s + '）' : p.s}</div>` : '') +
+        '<div class="d">出典：産総研 地質調査総合センター「日本温泉・鉱泉分布図及び一覧（第2版）」（1997年までのデータ）</div>' },
     // マリオット系列のホテル（2026年12月時点の手作業の一覧＋OSMの位置: scripts/marriott.py）
     marriott: { g: 'life', name: 'マリオット系列ホテル', chip: '#e11d48', src: 'marriott', attr: 'マリオット系列ホテル：マリオット公式サイトなどの公開情報をもとに作成・位置は' + ATTR_OSM, minzoom: 0,
       layout: { 'circle-sort-key': ['match', ['get', 't'], 'L', 2, 'P', 1, 0] },
