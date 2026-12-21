@@ -7,7 +7,7 @@
   <meshフォルダ> 国土数値情報「将来推計人口メッシュ（R6国政局推計）」1kmメッシュの都道府県別 SHP を展開したフォルダ（CC BY 4.0）
   <L01 geojson> <L02 geojson>  国土数値情報 地価公示 L01-26・都道府県地価調査 L02-26（CC BY 4.0）
   data/ の michinoeki・golf・ic・station・passengers・infra（空港）・marriott・muni
-usage: python3 scripts/build_kaihatsu.py osm_tour.jsonl <meshフォルダ> L01-26.geojson L02-26.geojson
+usage: python3 scripts/build_kaihatsu.py osm_tour.jsonl <meshフォルダ> L01-26.geojson L02-26.geojson [道の駅 geojson（省略時 data/michinoeki.geojson）]
 
 dev_hotel.json: {"f": [列名], "d": [[名前, 経度, 緯度, 市区町村コード, 値...], ...]}
   sight  15km 以内の観光の見どころ（OSM の名所・展望・テーマパーク・博物館・動物園・水族館＋砂浜）の数
@@ -106,7 +106,7 @@ def land_points(l01, l02):
     return out
 
 
-def main(osm, meshdir, l01, l02):
+def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     tour = [json.loads(l) for l in open(osm, encoding='utf-8')]
     by = {k: [(o['x'], o['y']) for o in tour if o['k'] == k] for k in ('hotel', 'sight', 'ski', 'beach', 'onsen')}
     print({k: len(v) for k, v in by.items()})
@@ -121,13 +121,14 @@ def main(osm, meshdir, l01, l02):
     # ---- 道の駅ホテル
     # OSM では同じ道の駅が点と面で2回出てくることがあるので、同じ名前で1km以内のものは1つにする
     michi, seen = [], []
-    for f in gj('michinoeki'):
+    for f in json.load(open(michi_path, encoding='utf-8'))['features']:
         n = f['properties']['n'].replace('\u3000', ' ').strip()
         f['properties']['n'] = n
         x, y = f['geometry']['coordinates'][:2]
         key = n.replace('道の駅', '').replace(' ', '')
         # 名前の書き方が違うだけのもの（「」や「:」の有無）もあるので、400m以内は名前を問わず同じとみなす
-        if any((k == key and abs(x - a) < 0.012 and abs(y - b) < 0.01) or (abs(x - a) < 0.005 and abs(y - b) < 0.0036) for k, a, b in seen):
+        # 国交省の登録一覧（p=都道府県 がある）は重複がないのでそのまま
+        if 'p' not in f['properties'] and any((k == key and abs(x - a) < 0.012 and abs(y - b) < 0.01) or (abs(x - a) < 0.005 and abs(y - b) < 0.0036) for k, a, b in seen):
             continue
         seen.append((key, x, y))
         michi.append(f)
@@ -188,4 +189,4 @@ def main(osm, meshdir, l01, l02):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
