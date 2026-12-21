@@ -56,6 +56,8 @@
   // ---- 建設業DB（akashin0730/construction-db）: 毎日の更新でそちらの GitHub Pages に書き出した地図用ファイルを直接読む（construction-db の scripts/map_export.py）
   const CDB = 'https://akashin0730.github.io/construction-db/map/';
   const CDB_KEYS = ['cdb_k', 'cdb_kn', 'cdb_x', 'cdb_xr'];
+  const CDB_HOME = 'https://akashin0730.github.io/construction-db/';
+  const HOVER = window.matchMedia('(hover: hover)').matches;
   const CDB_SITE = '<a href="https://akashin0730.github.io/construction-db/" target="_blank" rel="noopener">建設業DB</a>';
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
@@ -2444,6 +2446,7 @@
         if (k === 'cdb_k' || k === 'cdb_kn') lines.push(`人口千人あたり ${p.pref} ${per(ps)}社／全国 ${per(ns)}社`);
         else lines.push(`廃業率 ${p.pref} ${rate(ps)}%／全国 ${rate(ns)}%`);
         lines.push('出典：建設業DB（法人番号・建設業許可などから）');
+        lines.push(`<b>${HOVER ? 'クリック' : 'もう一度タップ'}で建設業DBの${k === 'cdb_x' || k === 'cdb_xr' ? '廃業' : '会社'}の一覧を開く</b>`);
         const main = { cdb_k: `人口千人あたり ${o.v}社`, cdb_kn: `許可のある会社 ${n(o.v)}社`, cdb_x: `廃業・解散 ${n(o.v)}件（12か月）`, cdb_xr: `廃業率 ${o.v}%` }[k];
         return { main, lines };
       }
@@ -2774,6 +2777,23 @@
     return true;
   }
 
+  // 「建設会社」の色分けのとき、市区町村を押すと建設業DBでその市区町村の会社（廃業は廃業）の一覧を開く。
+  // スマホは1回目のタップで説明が出るので、同じ市区町村をもう一度タップしたら開く
+  let cdbTap = null;
+  map.on('click', (e) => {
+    if (!isCdb()) return;
+    const hit = map.queryRenderedFeatures(e.point).find((f) => /-pt$/.test(f.layer.id) && f.layer.id !== 'muni-fill');
+    if (hit) return;
+    const fm = map.queryRenderedFeatures(e.point, { layers: ['muni-fill'] })[0];
+    if (!fm || !fm.properties.code) return;
+    const p = fm.properties, o = stats && stats[state.metric] && stats[state.metric].muni[p.code];
+    if (!HOVER && cdbTap !== p.code) { cdbTap = p.code; return; }
+    cdbTap = null;
+    // 区割りが変わった政令市（浜松市）は区ではなく市全体の一覧
+    const name = o && o.w ? p.name.replace(/^(.+?市).+区$/, '$1') : p.name;
+    const what = state.metric === 'cdb_x' || state.metric === 'cdb_xr' ? '廃業' : '建設業許可業者';
+    window.open(CDB_HOME + '?q=' + encodeURIComponent(`${p.pref}${name}の${what}`), '_blank', 'noopener');
+  });
   map.on('click', 'dc-pt', (e) => {
     const src = e.features[0] && e.features[0].properties.src;
     if (src && /^https:\/\//.test(src)) window.open(src, '_blank', 'noopener');
