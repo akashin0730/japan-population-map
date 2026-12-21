@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 48;
+  const DATA_V = 49;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -1466,13 +1466,22 @@
     return shiireCache[ck];
   }
   // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
+  const PRESET_INFRA = ['yudo', 'saikai', 'kaihatsu'], PRESET_HZ = ['flood', 'dosha'];
+  // 重ねたものが全部出ているか（出ていれば、ボタンをもう一度押すと外す）
+  const presetOn = () => state.lp && state.lpc === 'r5' && PRESET_INFRA.every((id) => state.infra.includes(id)) && PRESET_HZ.every((id) => state.hazards.includes(id));
   function shiirePreset() {
+    if (presetOn()) {
+      state.lp = false; state.lpc = 'p';
+      state.infra = state.infra.filter((id) => !PRESET_INFRA.includes(id));
+      state.hazards = state.hazards.filter((id) => !PRESET_HZ.includes(id));
+      return;
+    }
     state.metric = 'gap';
     state.unit = 'muni';
     if (state.year < 2030 || state.year > 2050) state.year = 2040;
     state.lp = true; state.lpc = 'r5';
-    for (const id of ['yudo', 'saikai', 'kaihatsu']) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
-    for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
+    for (const id of PRESET_INFRA) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
+    for (const id of PRESET_HZ) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
   }
   // ---- 気候の将来（独自試算、scripts/build_climate.py）: アメダス平年値（1991〜2020年）を、気象庁リーフレットの
   //      21世紀末の気温上昇（2℃上昇・4℃上昇シナリオ）だけずらして数え直したもの。2025年以前は平年値、2075〜2090年まで選べる
@@ -1653,7 +1662,8 @@
     const isMesh = showMesh();
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
-    const dim = state.hazards.length ? 0.35 : 1;
+    // 土地仕入れの色分けは、ハザードを重ねても区分の色が分かるように薄くしすぎない
+    const dim = state.hazards.length ? (isShiire() ? 0.7 : 0.35) : 1;
     const bk = isBlank() ? 0 : 1; // 白地図のときは色分けを出さない
     const muniOp = (k) => ['case', ['has', 'p2020'], 0.92 * dim * k * bk, 0.35 * dim * k * bk];
     // 建物の形を出しているときは、拡大したら色分けを薄くして建物を見やすくする
@@ -1667,7 +1677,10 @@
       }
     }
     for (const h of HAZARDS) {
-      h.tiles.forEach((_, i) => map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none'));
+      h.tiles.forEach((_, i) => {
+        map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none');
+        map.setPaintProperty(`hz-${h.id}-${i}`, 'raster-opacity', isShiire() ? 0.6 : 0.9);
+      });
     }
     ensureTransport();
     ensureBuildings();
@@ -1816,6 +1829,8 @@
     $('kidsRow').hidden = !isKids();
     $('shiireRow').hidden = !isShiire();
     for (const b of $('shiireSub').querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
+    $('shiirePreset').textContent = presetOn() ? '重ねたものを外す' : '仕入れ用に重ねる';
+    $('shiirePreset').setAttribute('aria-pressed', String(presetOn()));
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
     $('climRow').hidden = !isClim();
