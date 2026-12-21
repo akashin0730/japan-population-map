@@ -2944,7 +2944,7 @@
       used.add(key); list.push(o);
       if (list.length >= 20) break;
     }
-    $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)}">${o.r.toLocaleString('ja-JP')}</em>` +
+    $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)};color:${o.q < 20 ? '#fff' : '#0b1220'}">${o.r.toLocaleString('ja-JP')}</em>` +
       `<span>${devName(o)}<small>${devPlace(o)}${kind === 'hotel' ? `・売上 約${oku(devRev(o).sales)}/年` : ''}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
   }
   function devTipHtml(o) {
