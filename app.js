@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 51;
+  const DATA_V = 52;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
