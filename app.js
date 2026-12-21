@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 54;
+  const DATA_V = 56;
   // ---- 建設業DB（akashin0730/construction-db）: 毎日の更新でそちらの GitHub Pages に書き出した地図用ファイルを直接読む（construction-db の scripts/map_export.py）
   const CDB = 'https://akashin0730.github.io/construction-db/map/';
   const CDB_KEYS = ['cdb_k', 'cdb_kn', 'cdb_x', 'cdb_xr'];
@@ -2839,8 +2839,8 @@
       factors: [
         { k: 'sight', n: '観光の見どころ', w: 2, v: (o) => o.sight + 3 * o.ski,
           d: (o) => `15km以内の名所・展望・博物館・砂浜など ${o.sight}件、30km以内のスキー場 ${o.ski}か所` },
-        { k: 'leis', n: '温泉・ゴルフ', w: 1, v: (o) => o.onsen + 0.5 * o.golf, d: (o) => `15km以内の温泉・源泉 ${o.onsen}か所、20km以内のゴルフ場 ${o.golf}か所` },
-        { k: 'gap', n: '宿の足りなさ', w: 2, v: (o) => (o.sight + 3 * o.ski + 2 * o.onsen + o.golf) / (o.hotel + 5),
+        { k: 'leis', n: '温泉・ゴルフ', w: 1, v: (o) => o.onsen + o.on42 + 0.5 * o.golf, d: (o) => `15km以内の温泉の源泉（25℃以上） ${o.onsen}か所（うち42℃以上 ${o.on42}か所、2倍に数える）、20km以内のゴルフ場 ${o.golf}か所` },
+        { k: 'gap', n: '宿の足りなさ', w: 2, v: (o) => (o.sight + 3 * o.ski + 2 * (o.onsen + o.on42) + o.golf) / (o.hotel + 5),
           d: (o) => `10km以内の宿（ホテル・旅館・民宿など） ${o.hotel}軒。見どころ・温泉・ゴルフの多さに比べて宿が少ないほど高い` },
         { k: 'ic', n: '高速ICの近さ', w: 2, v: (o) => -o.ic, d: (o) => `一番近い高速道路のICまで ${o.ic}km（直線）` },
         { k: 'gate', n: '空港・新幹線の近さ', w: 1, v: (o) => -o.gate, d: (o) => `一番近い空港か新幹線の駅まで ${o.gate}km（直線）` },
