@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 47;
+  const DATA_V = 48;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -1672,6 +1672,7 @@
     ensureChome();
     ensureInfra();
     ensureLand();
+    ensureDev();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
     ensureTerrain();
     // 白地図のタイルはズーム5から。それより引いたときは陸地を薄い灰色で塗る
@@ -2608,6 +2609,7 @@
   map.on('mouseenter', 'dc-pt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'dc-pt', () => { map.getCanvas().style.cursor = ''; });
   map.on('mousemove', (e) => {
+    if (devTip(e)) return;
     if (trTip(e)) return;
     if (infraTip(e)) return;
     if (lpTip(e)) return;
@@ -2650,9 +2652,232 @@
   });
   map.on('mouseout', hideTip);
 
+  // ---- 開発候補（scripts/build_kaihatsu.py）: 道の駅ごと（ホテル）・1kmメッシュごと（住宅・街）に材料の値を持ち、
+  //      材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均したものを点数にする。重みは画面で変えられる
+  const DEV_COLORS = [[5, '#ef4444', '上位5%'], [20, '#f97316', '上位5〜20%'], [50, '#facc15', '上位20〜50%'], [101, '#64748b', 'それ以外']];
+  const fk = (v) => v.toLocaleString('ja-JP');
+  const DEV = {
+    hotel: {
+      name: 'ホテル（道の駅）', unit: '道の駅', zoom: 11,
+      factors: [
+        { k: 'sight', n: '観光の見どころ', w: 2, v: (o) => o.sight + 3 * o.ski,
+          d: (o) => `15km以内の名所・展望・博物館・砂浜など ${o.sight}件、30km以内のスキー場 ${o.ski}か所` },
+        { k: 'leis', n: '温泉・ゴルフ', w: 1, v: (o) => o.onsen + 0.5 * o.golf, d: (o) => `15km以内の温泉・源泉 ${o.onsen}か所、20km以内のゴルフ場 ${o.golf}か所` },
+        { k: 'gap', n: '宿の足りなさ', w: 2, v: (o) => (o.sight + 3 * o.ski + 2 * o.onsen + o.golf) / (o.hotel + 5),
+          d: (o) => `10km以内の宿（ホテル・旅館・民宿など） ${o.hotel}軒。見どころ・温泉・ゴルフの多さに比べて宿が少ないほど高い` },
+        { k: 'ic', n: '高速ICの近さ', w: 2, v: (o) => -o.ic, d: (o) => `一番近い高速道路のICまで ${o.ic}km（直線）` },
+        { k: 'gate', n: '空港・新幹線の近さ', w: 1, v: (o) => -o.gate, d: (o) => `一番近い空港か新幹線の駅まで ${o.gate}km（直線）` },
+        { k: 'pop', n: '周りの人口', w: 1, v: (o) => o.pop, d: (o) => `30km以内に ${fk(Math.round(o.pop * 1000))}人（2020年）。日帰り客や働き手の集めやすさ` },
+        { k: 'rural', n: '地方らしさ', w: 1, v: (o) => -o.pop10, d: (o) => `10km以内の人口 ${fk(Math.round(o.pop10 * 1000))}人（2020年）。少ないほど高い（街なかのホテルと競わない）` },
+      ],
+    },
+    town: {
+      name: '住宅・街', unit: '1kmメッシュ', zoom: 13,
+      factors: [
+        { k: 'g40', n: '人口の伸び', w: 3, v: (o) => o.g40, d: (o) => `2020→2040年の人口 ${o.g40 > 0 ? '+' : ''}${o.g40}%（将来推計）` },
+        { k: 'w40', n: '働き手の伸び', w: 1, v: (o) => o.w40, d: (o) => o.w40 == null ? '—' : `2025→2040年の15〜64歳 ${o.w40 > 0 ? '+' : ''}${o.w40}%（将来推計）` },
+        { k: 'st', n: '駅の近さ', w: 2, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'stv', n: '大きな駅', w: 1, v: (o) => o.stv[0], d: (o) => (o.stv[0] ? `3km以内で一番大きい駅：${o.stv[1]}駅 1日 ${fk(o.stv[0])}人` : '3km以内に乗降客数のわかる駅なし') },
+        { k: 'lpr', n: '地価の勢い', w: 1, v: (o) => o.lpr, d: (o) => (o.lpr == null ? '近くに地価の地点なし（真ん中の点）' : `近くの住宅地の地価 5年で ${o.lpr > 0 ? '+' : ''}${o.lpr}%（2021→2026年、中央値）`) },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+        { k: 'pop', n: '今の人の多さ', w: 0, v: (o) => o.pop, d: (o) => `2020年の人口 ${fk(o.pop)}人（このメッシュ）` },
+      ],
+    },
+  };
+  state.dev = '';
+  state.dpref = '';
+  for (const [k, D] of Object.entries(DEV)) D.w = D.factors.map((f) => f.w);
+  {
+    const p = location.hash.replace(/^#/, '').split('/')[11];
+    const m = p && p.match(/^(hotel|town)(?:\.([0-3]+))?$/);
+    if (m) {
+      state.dev = m[1];
+      if (m[2] && m[2].length === DEV[m[1]].factors.length) DEV[m[1]].w = [...m[2]].map(Number);
+    }
+  }
+  const devData = {}, devLoading = {};
+  function devLoad(kind) {
+    if (devData[kind] || devLoading[kind]) return;
+    devLoading[kind] = true;
+    fetch(`data/dev_${kind}.json?v=${DATA_V}`).then((r) => r.json()).then((j) => {
+      const items = j.d.map((r, i) => { const o = { i }; j.f.forEach((f, k) => { o[f] = r[k]; }); return o; });
+      if (kind === 'town') for (const o of items) {
+        // 1kmメッシュ（3次メッシュ）コードから四隅を出す
+        const m = o.m, lat = +m.slice(0, 2) / 1.5 + +m[4] / 12 + +m[6] / 120, lon = +m.slice(2, 4) + 100 + +m[5] / 8 + +m[7] / 80;
+        o.bb = [lon, lat, lon + 1 / 80, lat + 1 / 120];
+        o.x = lon + 1 / 160; o.y = lat + 1 / 240;
+      }
+      // 材料ごとの全国の中の順位（0〜100、同じ値は平均の順位）。値のないものは 50
+      const D = DEV[kind];
+      D.pct = D.factors.map((f) => {
+        const vals = items.map(f.v), s = vals.filter((v) => v != null).sort((a, b) => a - b), n = s.length;
+        const lb = (v, up) => { let lo = 0, hi = n; while (lo < hi) { const md = (lo + hi) >> 1; if (up ? s[md] <= v : s[md] < v) lo = md + 1; else hi = md; } return lo; };
+        return vals.map((v) => (v == null ? 50 : n > 1 ? ((lb(v, false) + lb(v, true) - 1) / 2) / (n - 1) * 100 : 50));
+      });
+      devData[kind] = items;
+      devLoading[kind] = false;
+      devDirty = true;
+      ensureDev();
+    });
+  }
+  let devDirty = true, devRanked = [];
+  function devScore() {
+    const kind = state.dev, D = DEV[kind], items = devData[kind];
+    const ws = D.w.reduce((a, b) => a + b, 0) || 1;
+    for (const o of items) {
+      let s = 0;
+      D.factors.forEach((f, k) => { s += D.w[k] * D.pct[k][o.i]; });
+      o.s = s / ws;
+    }
+    devRanked = items.slice().sort((a, b) => b.s - a.s);
+    devRanked.forEach((o, r) => { o.r = r + 1; o.q = 100 * r / items.length; });
+  }
+  const devColor = (q) => DEV_COLORS.find(([t]) => q < t)[1];
+  function devGeo() {
+    const kind = state.dev, items = devData[kind];
+    return { type: 'FeatureCollection', features: items.map((o) => ({ type: 'Feature', id: o.i,
+      properties: { i: o.i, q: o.q, r: o.r, ff: o.ff || 0, c: devColor(o.q), n: kind === 'hotel' ? o.n : '' },
+      geometry: kind === 'hotel' ? { type: 'Point', coordinates: [o.x, o.y] }
+        : { type: 'Polygon', coordinates: [[[o.bb[0], o.bb[1]], [o.bb[2], o.bb[1]], [o.bb[2], o.bb[3]], [o.bb[0], o.bb[3]], [o.bb[0], o.bb[1]]]] } })) };
+  }
+  let devShown = '';
+  function ensureDev() {
+    if (!ready) return;
+    const kind = state.dev;
+    const ids = ['dev-fill', 'dev-line', 'dev-pt', 'dev-rank'];
+    if (!kind) { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); devShown = ''; drawDevBox(); return; }
+    if (!devData[kind]) { devLoad(kind); drawDevBox(); return; }
+    if (devDirty || devShown !== kind) {
+      devScore();
+      const geo = devGeo();
+      if (!map.getSource('dev')) {
+        map.addSource('dev', { type: 'geojson', data: geo, attribution: '開発候補：独自の目安（国土数値情報・© OpenStreetMap contributors などをもとに作成）' });
+        map.addLayer({ id: 'dev-fill', type: 'fill', source: 'dev', filter: ['==', ['geometry-type'], 'Polygon'],
+          paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['<', ['get', 'q'], 50], 0.72, 0.12], 14, ['case', ['<', ['get', 'q'], 50], 0.38, 0.06]] } });
+        map.addLayer({ id: 'dev-line', type: 'line', source: 'dev', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['<', ['get', 'q'], 20]], minzoom: 9,
+          paint: { 'line-color': '#0b1220', 'line-width': 0.6 } });
+        map.addLayer({ id: 'dev-pt', type: 'circle', source: 'dev', filter: ['==', ['geometry-type'], 'Point'],
+          layout: { 'circle-sort-key': ['-', 100, ['get', 'q']] },
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['<', ['get', 'q'], 20], 4, 2.2], 10, ['case', ['<', ['get', 'q'], 20], 9, 5.5]],
+            'circle-color': ['get', 'c'], 'circle-stroke-color': ['case', ['==', ['get', 'ff'], 1], '#ffffff', '#0b1220'],
+            'circle-stroke-width': ['case', ['==', ['get', 'ff'], 1], 2.5, 0.8] } });
+        map.addLayer({ id: 'dev-rank', type: 'symbol', source: 'dev', filter: ['<=', ['get', 'r'], 30],
+          layout: { 'text-field': ['to-string', ['get', 'r']], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-allow-overlap': true },
+          paint: { 'text-color': '#0b1220', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
+      } else map.getSource('dev').setData(geo);
+      devDirty = false; devShown = kind;
+    }
+    for (const id of ids) { map.setLayoutProperty(id, 'visibility', 'visible'); map.moveLayer(id); }
+    drawDevBox();
+  }
+  const devName = (o) => (state.dev === 'hotel' ? o.n : o.stv[1] ? `${o.stv[1]}駅の近く` : '大きな駅から3km以上');
+  function devPlace(o) {
+    const m = muniTable && muniTable[o.c];
+    return m ? `${m.pref} ${m.name}` : '';
+  }
+  function devPrefs() {
+    const kind = state.dev, s = new Set();
+    if (muniTable && devData[kind]) for (const o of devData[kind]) { const m = muniTable[o.c]; if (m) s.add(m.pref); }
+    return [...s];
+  }
+  let devBoxKey = '';
+  function drawDevBox() {
+    const box = $('devBox'), kind = state.dev;
+    for (const b of $('devChips').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === kind));
+    box.hidden = !kind;
+    if (!kind) { box.innerHTML = ''; devBoxKey = ''; return; }
+    const D = DEV[kind];
+    if (!devData[kind]) { box.innerHTML = '<div class="hint">読み込み中…</div>'; devBoxKey = ''; return; }
+    // スライダーを動かしている途中に作り直すとつまみが外れるので、重みの部分は種類が変わったときだけ作る
+    if (devBoxKey !== kind) {
+      devBoxKey = kind;
+      box.innerHTML = '<div class="dev-w">' + D.factors.map((f, k) =>
+        `<label title="0にするとこの材料を使いません"><span>${f.n}</span><input type="range" min="0" max="3" step="1" value="${D.w[k]}" data-k="${k}"><b>${D.w[k]}</b></label>`).join('') + '</div>' +
+        `<div class="dev-ctl"><select id="devPref" aria-label="都道府県でしぼる"><option value="">全国</option>${devPrefs().map((p) => `<option${p === state.dpref ? ' selected' : ''}>${p}</option>`).join('')}</select>` +
+        '<button type="button" id="devReset">重みを戻す</button><button type="button" id="devHz" title="洪水・土砂災害のハザードを重ねます">災害も重ねる</button></div>' +
+        '<div class="dev-legend">' + DEV_COLORS.map(([, c, t]) => `<span class="k"><i style="background:${c}"></i>${t}</span>`).join('') +
+        (kind === 'hotel' ? '<span class="k"><i style="background:#64748b;box-shadow:0 0 0 2px #fff"></i>フェアフィールド（道の駅）開業済み</span>' : '') + '</div>' +
+        '<ol class="dev-list" id="devList"></ol>' +
+        `<div class="hint dev-note">${kind === 'hotel'
+          ? '全国の道の駅（OpenStreetMap に登録された984か所）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。宿・名所・温泉は OpenStreetMap の登録の数なので、載っていないものは数えていません。土地の空き、用途地域、自治体の意向、実際の宿泊需要（宿泊統計）は入っていません。'
+          : '2020年に1,000人以上が住む1kmメッシュ（約2.5万）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。人口は国土数値情報の将来推計人口メッシュ、駅は国土数値情報、地価は地価公示・都道府県地価調査（住宅地、3km以内の地点の中央値）。上位50%だけを濃く塗っています。災害・用途地域・空き地の有無は入っていないので「災害も重ねる」や「土地」の重ねで確かめてください。'}</div>`;
+    }
+    // 住宅・街は隣どうしのメッシュが並ぶので、同じ駅・同じ市区町村の2つ目からは一覧に出さない
+    const list = [], used = new Set();
+    for (const o of devRanked) {
+      if (state.dpref && !(muniTable && muniTable[o.c] && muniTable[o.c].pref === state.dpref)) continue;
+      const key = kind === 'hotel' ? o.i : o.c + devName(o);
+      if (used.has(key)) continue;
+      used.add(key); list.push(o);
+      if (list.length >= 20) break;
+    }
+    $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)}">${o.r.toLocaleString('ja-JP')}</em>` +
+      `<span>${devName(o)}${o.ff ? '（開業済み）' : ''}<small>${devPlace(o)}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
+  }
+  function devTipHtml(o) {
+    const D = DEV[state.dev];
+    return `<div class="n">${state.dev === 'hotel' ? o.n : `${devName(o)}（1kmメッシュ ${o.m}）`}</div><div class="d">${devPlace(o)}</div>` +
+      `<div class="d">${D.name}の候補としての点数（独自の目安）</div>` +
+      `<div class="v">${o.s.toFixed(0)}点 <span class="sm">全国 ${o.r.toLocaleString('ja-JP')}位 / ${devData[state.dev].length.toLocaleString('ja-JP')}</span></div>` +
+      (o.ff ? '<div class="d"><b>フェアフィールド・バイ・マリオット（道の駅）がすでにあります</b></div>' : '') +
+      '<div class="dev-bars">' + D.factors.map((f, k) => `<div class="${D.w[k] ? '' : 'off'}"><span>${f.n}${D.w[k] ? ` ×${D.w[k]}` : ''}</span><i><s style="width:${D.pct[k][o.i].toFixed(0)}%"></s></i><b>${D.pct[k][o.i].toFixed(0)}</b></div><div class="d">${f.d(o)}</div>`).join('') + '</div>';
+  }
+  function devTip(e) {
+    if (!state.dev || !map.getLayer('dev-pt') || !devData[state.dev]) return false;
+    const f = map.queryRenderedFeatures(e.point, { layers: ['dev-pt', 'dev-fill'] })[0];
+    if (!f) return false;
+    const o = devData[state.dev][f.properties.i];
+    if (!o || o.s == null) return false;
+    showTip(e, devTipHtml(o));
+    return true;
+  }
+  $('devChips').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    state.dev = state.dev === b.dataset.v ? '' : b.dataset.v;
+    state.dpref = '';
+    devBoxKey = '';
+    ensureDev(); writeHash();
+  });
+  $('devBox').addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.type === 'range') {
+      DEV[state.dev].w[+t.dataset.k] = +t.value;
+      t.nextElementSibling.textContent = t.value;
+      devDirty = true; ensureDev(); writeHash();
+    }
+  });
+  $('devBox').addEventListener('change', (ev) => {
+    if (ev.target.id === 'devPref') {
+      state.dpref = ev.target.value;
+      drawDevBox();
+      const its = devData[state.dev].filter((o) => muniTable[o.c] && muniTable[o.c].pref === state.dpref);
+      if (its.length) {
+        const xs = its.map((o) => o.x), ys = its.map((o) => o.y);
+        map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 40, maxZoom: 10 });
+      }
+    }
+  });
+  $('devBox').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.id === 'devReset') {
+      const D = DEV[state.dev];
+      D.w = D.factors.map((f) => f.w);
+      devBoxKey = ''; devDirty = true; ensureDev(); writeHash();
+    } else if (b.id === 'devHz') {
+      for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
+      setYear(state.year);
+    } else if (b.dataset.i != null) {
+      const o = devData[state.dev][+b.dataset.i];
+      map.flyTo({ center: [o.x, o.y], zoom: Math.max(map.getZoom(), DEV[state.dev].zoom) });
+    }
+  });
+
   function writeHash() {
     const c = map.getCenter();
     const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.chome ? '' : 'k') + (state.lp ? 'p' + ({ r: 'q', r5: 'v', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
+    if (state.dev) extra.push(state.dev + '.' + DEV[state.dev].w.join(''));
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : isClim() ? `clim.${state.cvar}.${state.cscen}` : state.metric;
     const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +

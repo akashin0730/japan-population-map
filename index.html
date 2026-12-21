@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -128,6 +128,15 @@
   </div>
 
   <div id="legend"></div>
+
+  <div class="hz">
+    <span class="label">開発</span>
+    <div class="chips" id="devChips" aria-label="開発の候補地を探す">
+      <button data-v="hotel" aria-pressed="false" title="道の駅ごとに、周りの観光・温泉・宿の少なさ・高速IC・空港や新幹線・人口から、ホテルを建てる候補としての点数を出します（独自の目安）">ホテル（道の駅）</button>
+      <button data-v="town" aria-pressed="false" title="1kmメッシュごとに、将来の人口・働き手の増減・駅の近さ・地価の動きから、住宅・街づくりの候補としての点数を出します（独自の目安）">住宅・街</button>
+    </div>
+  </div>
+  <div id="devBox" hidden></div>
 
   <div class="hz">
     <span class="label">災害</span>
@@ -260,6 +269,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>
