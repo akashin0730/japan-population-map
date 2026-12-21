@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 50;
+  const DATA_V = 51;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -2708,31 +2708,116 @@
         { k: 'pop', n: '今の人の多さ', w: 0, v: (o) => o.pop, d: (o) => `2020年の人口 ${fk(o.pop)}人（このメッシュ）` },
       ],
     },
+    logi: {
+      name: '物流倉庫', file: 'ind', zoom: 12,
+      factors: [
+        { k: 'ic', n: '高速ICの近さ', w: 3, v: (o) => -o.ic, d: (o) => `一番近い高速道路のICまで ${o.ic}km（直線）` },
+        { k: 'logi', n: '重要物流道路の近さ', w: 2, v: (o) => -o.logi, d: (o) => `国が指定した重要物流道路（代替・補完路を含む）まで ${o.logi}km（直線）` },
+        { k: 'pop30', n: '周りの人口（届け先）', w: 2, v: (o) => o.pop30, d: (o) => `30km以内に ${fk(o.pop30 * 1000)}人（2020年）` },
+        { k: 'w10', n: '働き手の集めやすさ', w: 1, v: (o) => o.w10, d: (o) => `10km以内の15〜64歳 ${fk(Math.round(o.w10 * 1000))}人（2025年、推計）` },
+        { k: 'lp', n: '地価の安さ', w: 2, v: (o) => (o.lp == null ? null : -o.lp), d: (o) => (o.lp == null ? '近くに地価の地点なし（真ん中の点）' : `${o.lpk ? '5km以内の住宅地' : '15km以内の工業地'}の地価 ${fk(o.lp)}円/㎡（中央値）`) },
+        { k: 'port', n: '港・空港の近さ', w: 1, v: (o) => -o.port, d: (o) => `一番近い港か空港まで ${o.port}km（直線）` },
+      ],
+    },
+    dc: {
+      name: 'データセンター', file: 'ind', zoom: 12,
+      factors: [
+        { k: 'sub', n: '変電所の近さ', w: 3, v: (o) => -o.sub, d: (o) => `一番近い154kV以上の変電所まで ${o.sub}km（直線、${o.subv}kV）` },
+        { k: 'subv', n: '変電所の大きさ', w: 1, v: (o) => o.subv, d: (o) => `その変電所の電圧 ${o.subv}kV（高いほど大きな電力を受けやすい）` },
+        { k: 'pw', n: '近くの発電所', w: 1, v: (o) => o.pw, d: (o) => `30km以内の発電所の出力の合計 ${fk(o.pw)}MW（出力のわかるものだけ）` },
+        { k: 'metro', n: '東京・大阪への近さ', w: 2, v: (o) => -o.metro, d: (o) => `東京駅か大阪駅まで ${fk(o.metro)}km（直線）。通信の遅れ・保守の行きやすさ` },
+        { k: 'lp', n: '地価の安さ', w: 1, v: (o) => (o.lp == null ? null : -o.lp), d: (o) => (o.lp == null ? '近くに地価の地点なし（真ん中の点）' : `${o.lpk ? '5km以内の住宅地' : '15km以内の工業地'}の地価 ${fk(o.lp)}円/㎡（中央値）`) },
+        { k: 'temp', n: '涼しさ', w: 1, v: (o) => (o.temp == null ? null : -o.temp), d: (o) => (o.temp == null ? '—' : `年平均気温 ${o.temp}℃（平年値、冷やしやすさ）`) },
+        { k: 'dc', n: 'データセンターの集まり', w: 1, v: (o) => o.dc, d: (o) => `20km以内の既存・計画中のデータセンター ${o.dc}か所（回線・人材が集まりやすい）` },
+      ],
+    },
+    care: {
+      name: '高齢者施設', file: 'town', zoom: 13,
+      factors: [
+        { k: 'e75', n: '2040年の75歳以上', w: 2, v: (o) => o.e75, d: (o) => `このメッシュの75歳以上 ${fk(o.e75)}人（2040年、推計）` },
+        { k: 'e65', n: '高齢者の伸び', w: 2, v: (o) => o.e65, d: (o) => (o.e65 == null ? '—' : `65歳以上 2025→2040年 ${o.e65 > 0 ? '+' : ''}${o.e65}%（推計）`) },
+        { k: 'gapc', n: '施設の足りなさ', w: 2, v: (o) => -o.care / (o.e75 + 100), d: (o) => `3km以内の入所できる介護施設 ${o.care}か所。75歳以上の多さに比べて少ないほど高い` },
+        { k: 'hosp', n: '病院の近さ', w: 1, v: (o) => -o.hosp, d: (o) => `一番近い病院まで ${o.hosp}km（直線）` },
+        { k: 'shop', n: 'スーパーの近さ', w: 1, v: (o) => -o.shop, d: (o) => `一番近いスーパー・モールまで ${o.shop}km（直線、OSM）` },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+    retail: {
+      name: '商業施設', file: 'town', zoom: 13,
+      factors: [
+        { k: 'pop5', n: '商圏の人口', w: 2, v: (o) => o.pop5, d: (o) => `5km以内に ${fk(Math.round(o.pop5 * 1000))}人（2020年）` },
+        { k: 'g5', n: '商圏の人口の伸び', w: 2, v: (o) => o.g5, d: (o) => (o.g5 == null ? '—' : `5km以内の人口 2020→2040年 ${o.g5 > 0 ? '+' : ''}${o.g5}%（推計）`) },
+        { k: 'trf', n: '前の道の交通量', w: 2, v: (o) => o.trf, d: (o) => (o.trf ? `1km以内で一番多い道路の交通量 1日 ${fk(o.trf)}台（道路交通センサス 2021年度）` : '1km以内に交通量のわかる道路なし') },
+        { k: 'comp', n: '競合の少なさ', w: 2, v: (o) => -o.comp / (o.pop5 + 10), d: (o) => `2km以内のスーパー・モール・百貨店 ${o.comp}軒（OSM）。商圏の人口に比べて少ないほど高い` },
+        { k: 'st', n: '駅の近さ', w: 0, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+    solo: {
+      name: '単身向け賃貸', file: 'town', zoom: 13,
+      factors: [
+        { k: 'y20', n: '20〜39歳の伸び', w: 2, v: (o) => o.y20, d: (o) => (o.y20 == null ? '—' : `20〜39歳 2025→2040年 ${o.y20 > 0 ? '+' : ''}${o.y20}%（推計）`) },
+        { k: 'y20n', n: '20〜39歳の多さ', w: 1, v: (o) => o.y20n, d: (o) => `このメッシュの20〜39歳 ${fk(o.y20n)}人（2025年、推計）` },
+        { k: 'st', n: '駅の近さ', w: 3, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'stv', n: '大きな駅', w: 1, v: (o) => o.stv[0], d: (o) => (o.stv[0] ? `3km以内で一番大きい駅：${o.stv[1]}駅 1日 ${fk(o.stv[0])}人` : '3km以内に乗降客数のわかる駅なし') },
+        { k: 'univ', n: '大学・専門学校', w: 1, v: (o) => o.univ, d: (o) => `5km以内の大学・短大・専門学校（OSM の名前の数） ${o.univ}` },
+        { k: 'lpr', n: '地価の勢い', w: 1, v: (o) => o.lpr, d: (o) => (o.lpr == null ? '近くに地価の地点なし（真ん中の点）' : `近くの住宅地の地価 5年で ${o.lpr > 0 ? '+' : ''}${o.lpr}%（2021→2026年、中央値）`) },
+        { k: 'lpp', n: '地価の安さ', w: 0, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+  };
+  const DEV_NOTE = {
+    logi: '高速ICから4km以内か154kV以上の変電所から3km以内で、2020年の人口が3,000人以下の1kmメッシュ（約5.4万）が対象です。重要物流道路・交通量は国土交通省の道路交通センサス（2021年度）と指定（2025年4月）、地価は地価公示・都道府県地価調査の工業地（なければ住宅地）、港・空港は国土地理院・国土数値情報、人口は将来推計人口メッシュ。土地のまとまった広さ、用途地域（工業系か）、浸水は入っていないので「災害も重ねる」や「用途地域」で確かめてください。',
+    dc: '対象は物流倉庫と同じ約5.4万の1kmメッシュです。変電所・発電所は OpenStreetMap の登録（154kV以上の変電所）で、空いている容量（系統に新しくつなげるか）はわかりません。気温は気象庁の平年値（市区町村）。地震の揺れやすさ、光ファイバーの経路、水は入っていません。',
+    care: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。高齢者の人数は国土数値情報の将来推計人口メッシュ、介護施設は国土数値情報（福祉施設 2023年、入所できる高齢者施設。和歌山・岩手・福岡と一部の市はデータなし）、病院は国土数値情報（医療機関 2020年）、スーパーは OpenStreetMap。介護保険の計画（施設の新設枠）や人手は入っていません。',
+    retail: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。交通量は道路交通センサス（2021年度）で調べた道路だけ、競合のお店は OpenStreetMap に登録されたスーパー・モール・百貨店だけです（コンビニ・ドラッグストアは入っていません）。',
+    solo: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。年齢別の人口は国土数値情報の将来推計人口メッシュ、駅・乗降客数は国土数値情報、大学・専門学校は OpenStreetMap、地価は地価公示・都道府県地価調査。家賃の相場や空室率は入っていません。',
   };
   state.dev = '';
   state.dpref = '';
   for (const [k, D] of Object.entries(DEV)) D.w = D.factors.map((f) => f.w);
   {
     const p = location.hash.replace(/^#/, '').split('/')[11];
-    const m = p && p.match(/^(hotel|town)(?:\.([0-3]+))?$/);
-    if (m) {
+    const m = p && p.match(/^([a-z]+)(?:\.([0-3]+))?$/);
+    if (m && DEV[m[1]]) {
       state.dev = m[1];
       if (m[2] && m[2].length === DEV[m[1]].factors.length) DEV[m[1]].w = [...m[2]].map(Number);
     }
   }
-  const devData = {}, devLoading = {};
+  // 同じファイルを使う種類（住宅・街／高齢者施設／商業施設／単身向け賃貸、物流倉庫／データセンター）は読み込みを1回にする
+  // フェアフィールド（道の駅）型ホテルの収益のざっくり試算: 部屋数 × 365日 × 稼働率 × 客室単価。
+  // 稼働率は点数（0〜100）に合わせて下限〜上限の間で決める（点数が高いほど需要が強いとみなす独自の仮定）
+  const REV = { rooms: 80, adr: 13000, lo: 50, hi: 80, gop: 35 };
+  const devRev = (o) => {
+    const occ = (REV.lo + (REV.hi - REV.lo) * o.s / 100) / 100, sales = REV.rooms * 365 * occ * REV.adr;
+    return { occ, sales, gop: sales * REV.gop / 100 };
+  };
+  const oku = (v) => (v / 1e8).toFixed(v >= 1e9 ? 1 : 2) + '億円';
+  const devData = {}, devFiles = {};
   function devLoad(kind) {
-    if (devData[kind] || devLoading[kind]) return;
-    devLoading[kind] = true;
-    fetch(`data/dev_${kind}.json?v=${DATA_V}`).then((r) => r.json()).then((j) => {
+    if (devData[kind]) return;
+    const file = DEV[kind].file || kind;
+    if (!devFiles[file]) devFiles[file] = fetch(`data/dev_${file}.json?v=${DATA_V}`).then((r) => r.json()).then((j) => {
       const items = j.d.map((r, i) => { const o = { i }; j.f.forEach((f, k) => { o[f] = r[k]; }); return o; });
-      if (kind === 'town') for (const o of items) {
+      if (file !== 'hotel') for (const o of items) {
         // 1kmメッシュ（3次メッシュ）コードから四隅を出す
         const m = o.m, lat = +m.slice(0, 2) / 1.5 + +m[4] / 12 + +m[6] / 120, lon = +m.slice(2, 4) + 100 + +m[5] / 8 + +m[7] / 80;
         o.bb = [lon, lat, lon + 1 / 80, lat + 1 / 120];
         o.x = lon + 1 / 160; o.y = lat + 1 / 240;
       }
+      return items;
+    });
+    if (devFiles[file].pending) return;
+    devFiles[file].pending = true;
+    devFiles[file].then((items) => {
       // 材料ごとの全国の中の順位（0〜100、同じ値は平均の順位）。値のないものは 50
+      for (const [k2, D2] of Object.entries(DEV)) if ((D2.file || k2) === file && !devData[k2]) devPct(k2, items);
+      devDirty = true;
+      ensureDev();
+    });
+  }
+  function devPct(kind, items) {
+    {
       const D = DEV[kind];
       D.pct = D.factors.map((f) => {
         const vals = items.map(f.v), s = vals.filter((v) => v != null).sort((a, b) => a - b), n = s.length;
@@ -2740,10 +2825,7 @@
         return vals.map((v) => (v == null ? 50 : n > 1 ? ((lb(v, false) + lb(v, true) - 1) / 2) / (n - 1) * 100 : 50));
       });
       devData[kind] = items;
-      devLoading[kind] = false;
-      devDirty = true;
-      ensureDev();
-    });
+    }
   }
   let devDirty = true, devRanked = [];
   function devScore() {
@@ -2800,8 +2882,11 @@
     for (const id of ids) { map.setLayoutProperty(id, 'visibility', 'visible'); map.moveLayer(id); }
     drawDevBox();
   }
-  const devName = (o) => (state.dev === 'hotel' ? o.n : o.stv[1] ? `${o.stv[1]}駅の近く` : '大きな駅から3km以上');
+  const devIsInd = () => DEV[state.dev].file === 'ind';
+  const devName = (o) => (state.dev === 'hotel' ? o.n : devIsInd() ? (muniTable && muniTable[o.c] ? muniTable[o.c].name : '') + (state.dev === 'dc' ? `（変電所まで${o.sub}km）` : `（ICまで${o.ic}km）`)
+    : o.stv[1] ? `${o.stv[1]}駅の近く` : '大きな駅から3km以上');
   function devPlace(o) {
+    if (o.pl) return o.pl;
     const m = muniTable && muniTable[o.c];
     return m ? `${m.pref} ${m.name}` : '';
   }
@@ -2836,8 +2921,14 @@
         `<label title="0にするとこの材料を使いません"><span>${f.n}</span><input type="range" min="0" max="3" step="1" value="${D.w[k]}" data-k="${k}"><b>${D.w[k]}</b></label>`).join('') + '</div>' +
         `<div class="dev-ctl"><select id="devPref" aria-label="都道府県でしぼる"><option value="">全国</option>${devPrefs().map((p) => `<option${p === state.dpref ? ' selected' : ''}>${p}</option>`).join('')}</select>` +
         '<button type="button" id="devReset">重みを戻す</button><button type="button" id="devHz" title="洪水・土砂災害のハザードを重ねます">災害も重ねる</button></div>' +
+        (kind === 'hotel' ? '<details class="dev-rev"><summary>収益のざっくり試算（フェアフィールド型）</summary>' +
+          `<div class="dev-rev-in"><label>部屋数<input type="number" data-r="rooms" min="10" max="300" step="5" value="${REV.rooms}">室</label>` +
+          `<label>客室単価<input type="number" data-r="adr" min="3000" max="60000" step="500" value="${REV.adr}">円</label>` +
+          `<label>稼働率<input type="number" data-r="lo" min="10" max="100" step="5" value="${REV.lo}">〜<input type="number" data-r="hi" min="10" max="100" step="5" value="${REV.hi}">%</label>` +
+          `<label>営業利益率<input type="number" data-r="gop" min="0" max="80" step="5" value="${REV.gop}">%</label></div>` +
+          '<div class="hint dev-note">年間の売上 ＝ 部屋数 × 365日 × 稼働率 × 客室単価（素泊まり1室1泊）。稼働率は点数0点で下限、100点で上限になるようにした独自の仮定です。初めの値は、道の駅プロジェクトの平均（29軒2,336室＝約80室）と、開業時に報じられた料金（1室1泊1万〜1万5千円）から。飲食や駐車場の収入、建設費・土地代・税は入っていません。一覧の右の数字と、点にマウスを乗せたときに出ます。</div></details>' : '') +
         '<ol class="dev-list" id="devList"></ol>' +
-        `<div class="hint dev-note">${kind === 'hotel'
+        `<div class="hint dev-note">${DEV_NOTE[kind] ? DEV_NOTE[kind] + '上位50%だけを濃く塗っています。材料ごとの順位を重みをつけて平均した独自の目安で、投資の判断を保証するものではありません。' : kind === 'hotel'
           ? '全国の道の駅（国土交通省に登録された1,234駅）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。宿・名所・温泉は OpenStreetMap の登録の数なので、載っていないものは数えていません。土地の空き、用途地域、自治体の意向、実際の宿泊需要（宿泊統計）は入っていません。'
           : '2020年に1,000人以上が住む1kmメッシュ（約2.5万）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。人口は国土数値情報の将来推計人口メッシュ、駅は国土数値情報、地価は地価公示・都道府県地価調査（住宅地、3km以内の地点の中央値）。上位50%だけを濃く塗っています。災害・用途地域・空き地の有無は入っていないので「災害も重ねる」や「土地」の重ねで確かめてください。'}</div>`;
     }
@@ -2846,13 +2937,13 @@
     for (const o of devRanked) {
       if (state.dpref && !(muniTable && muniTable[o.c] && muniTable[o.c].pref === state.dpref)) continue;
       if (o.ff) continue;  // すでにフェアフィールドがある道の駅は「次の候補」ではないので一覧から外す
-      const key = kind === 'hotel' ? o.i : o.c + devName(o);
+      const key = kind === 'hotel' ? o.i : DEV[kind].file === 'ind' ? o.c : o.c + devName(o);
       if (used.has(key)) continue;
       used.add(key); list.push(o);
       if (list.length >= 20) break;
     }
     $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)}">${o.r.toLocaleString('ja-JP')}</em>` +
-      `<span>${devName(o)}<small>${devPlace(o)}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
+      `<span>${devName(o)}<small>${devPlace(o)}${kind === 'hotel' ? `・売上 約${oku(devRev(o).sales)}/年` : ''}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
   }
   function devTipHtml(o) {
     const D = DEV[state.dev];
@@ -2860,6 +2951,7 @@
       `<div class="d">${D.name}の候補としての点数（0〜100、独自の目安）</div>` +
       `<div class="v">${o.s.toFixed(0)}点 <span class="sm">全国 ${o.r.toLocaleString('ja-JP')}位 / ${devData[state.dev].length.toLocaleString('ja-JP')}（${DEV_COLORS.find(([t]) => o.q < t)[2]}）</span></div>` +
       (o.ff ? `<div class="dev-ffb">フェアフィールド・バイ・マリオットがすでにあります（開業済み）</div>` : '') +
+      (state.dev === 'hotel' ? (() => { const r = devRev(o); return `<div class="d dev-revt">ホテルを建てたら（${REV.rooms}室・単価${fk(REV.adr)}円・稼働率${Math.round(r.occ * 100)}%の仮定）：売上 約${oku(r.sales)}/年、営業利益 約${oku(r.gop)}/年（ざっくり試算）</div>`; })() : '') +
       '<div class="dev-bars">' + D.factors.map((f, k) => `<div class="${D.w[k] ? '' : 'off'}"><span>${f.n}${D.w[k] ? ` ×${D.w[k]}` : ''}</span><i><s style="width:${D.pct[k][o.i].toFixed(0)}%"></s></i><b>${D.pct[k][o.i].toFixed(0)}</b></div><div class="d">${f.d(o)}</div>`).join('') + '</div>';
   }
   function devTip(e) {
@@ -2881,6 +2973,11 @@
   });
   $('devBox').addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.r) {
+      const v = +t.value;
+      if (Number.isFinite(v) && v >= 0) { REV[t.dataset.r] = v; drawDevBox(); }
+      return;
+    }
     if (t.type === 'range') {
       DEV[state.dev].w[+t.dataset.k] = +t.value;
       t.nextElementSibling.textContent = t.value;

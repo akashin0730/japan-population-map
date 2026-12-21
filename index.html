@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -135,6 +135,11 @@
     <div class="chips" id="devChips" aria-label="開発の候補地を探す">
       <button data-v="hotel" aria-pressed="false" title="道の駅ごとに、周りの観光・温泉・宿の少なさ・高速IC・空港や新幹線・人口から、ホテルを建てる候補としての点数を出します（独自の目安）">ホテル（道の駅）</button>
       <button data-v="town" aria-pressed="false" title="1kmメッシュごとに、将来の人口・働き手の増減・駅の近さ・地価の動きから、住宅・街づくりの候補としての点数を出します（独自の目安）">住宅・街</button>
+      <button data-v="logi" aria-pressed="false" title="高速IC・重要物流道路の近さ、周りの人口と働き手、地価の安さから、物流倉庫の候補としての点数を出します（独自の目安）">物流倉庫</button>
+      <button data-v="dc" aria-pressed="false" title="154kV以上の変電所・発電所の近さ、東京・大阪への近さ、地価、涼しさから、データセンターの候補としての点数を出します（独自の目安）">データセンター</button>
+      <button data-v="care" aria-pressed="false" title="75歳以上の人数と伸び、介護施設の足りなさ、病院・スーパーの近さから、高齢者施設の候補としての点数を出します（独自の目安）">高齢者施設</button>
+      <button data-v="retail" aria-pressed="false" title="商圏（5km）の人口と伸び、前の道の交通量、競合のお店の少なさから、商業施設の候補としての点数を出します（独自の目安）">商業施設</button>
+      <button data-v="solo" aria-pressed="false" title="20〜39歳の伸び、駅の近さ、大学・専門学校から、単身向け賃貸の候補としての点数を出します（独自の目安）">単身向け賃貸</button>
     </div>
   </div>
   <div id="devBox" hidden></div>
@@ -270,6 +275,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>
