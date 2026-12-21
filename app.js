@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 45;
+  const DATA_V = 46;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
   // k: 'u' 用途（第7表-2）, 's' 構造（第6表-2）。stops は人口千人あたりの㎡/年
@@ -465,9 +465,13 @@
       paint: { 'circle-radius': rz(1.5, 4), 'circle-color': ['match', ['get', 'k'], 'c', '#fb923c', 's', '#4ade80', '#e879f9'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.5 }, label: 15,
       legend: '<span class="k"><i style="background:#fb923c"></i>コンビニ</span><span class="k"><i style="background:#4ade80"></i>スーパー</span><span class="k"><i style="background:#e879f9"></i>ショッピングモール・百貨店</span><div>拡大（ズーム11以上）すると表示します。OpenStreetMap に登録されたお店で、すべてではありません。</div>',
       tip: (p) => `<div class="n">${p.n || p.b || 'お店'}</div><div class="d">${{ c: 'コンビニ', s: 'スーパー', m: 'ショッピングモール・百貨店' }[p.k]}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
-    michi: { g: 'life', name: '道の駅', chip: '#84cc16', src: 'michinoeki', attr: '道の駅：' + ATTR_OSM, minzoom: 0,
-      paint: { 'circle-radius': rz(2.5, 6), 'circle-color': '#84cc16', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 10,
-      tip: (p) => `<div class="n">${p.n}</div><div class="d">道の駅</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    // 道の駅：国交省の登録一覧（全駅）＋位置は OSM（scripts/michinoeki.py）。a=1 は OSM に無く市町村の中心のおおよその位置
+    michi: { g: 'life', name: '道の駅', chip: '#84cc16', src: 'michinoeki', attr: '道の駅：国土交通省「道の駅」一覧・位置は' + ATTR_OSM, minzoom: 0,
+      paint: { 'circle-radius': rz(2.5, 6), 'circle-color': ['case', ['has', 'a'], '#ffffff', '#84cc16'],
+        'circle-stroke-color': ['case', ['has', 'a'], '#65a30d', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'a'], 2, 1] }, label: 10,
+      legend: '<span class="k"><i style="background:#84cc16"></i>道の駅</span><span class="k"><i style="background:#ffffff;box-shadow:inset 0 0 0 2px #65a30d"></i>位置がおおよそ（市町村の中心）</span><div>国土交通省の「道の駅」一覧（2026年9月4日時点の登録 1,234駅）をすべて載せています。位置は OpenStreetMap から。OpenStreetMap で見つからなかった72駅は、所在地の市町村の中心に置いたおおよその位置（白抜きの点）です。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.p}${p.m}${p.y ? '・' + p.y.replace(/^H/, '平成').replace(/^R/, '令和').replace('.', '年') + '月登録' : ''}</div>` +
+        `<div class="d">出典：国土交通省「道の駅」一覧・${p.a ? '位置はおおよそ（市町村の中心）' : '位置：© OpenStreetMap contributors'}</div>` },
     onsen: { g: 'life', name: '温泉', chip: '#f472b6', src: 'onsen', attr: '温泉：' + ATTR_OSM, minzoom: 0,
       paint: { 'circle-radius': rz(2, 5.5), 'circle-color': '#f472b6', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 11,
       tip: (p) => `<div class="n">${p.n || '温泉'}</div><div class="d">温泉・源泉</div><div class="d">出典：© OpenStreetMap contributors</div>` },
