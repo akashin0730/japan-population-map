@@ -69,9 +69,10 @@
       <button data-v="gap" title="将来の人口の増減（2025年から）と、住宅地の地価の5年間の上がり方を組み合わせた6つの区分">人口×地価</button>
       <button data-v="hh" title="世帯数が2025年からどれだけ増減するか（分譲・賃貸の需要の目安、独自試算）">世帯の増減</button>
       <button data-v="lpr" title="住宅地の地価公示・地価調査の地点の、2021→2026年の5年間の変動率の中央値">地価の上がり方</button>
-      <button id="shiirePreset" class="wide" title="人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねます。もう一度押すと外します">仕入れ用に重ねる</button>
+      <button id="shiirePreset" class="wide" title="土地を仕入れるか考えるときに見たいものを、ボタン1つでまとめて地図に出します。もう一度押すと消えます">判断材料をまとめて表示</button>
     </div>
   </div>
+  <p id="shiireHelp" class="hint" hidden></p>
 
   <div class="row base-row" id="kidsRow" hidden>
     <span class="label">子育て</span>
@@ -269,6 +270,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

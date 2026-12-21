@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 49;
+  const DATA_V = 50;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -1465,7 +1465,7 @@
     }
     return shiireCache[ck];
   }
-  // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
+  // 「判断材料をまとめて表示」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
   const PRESET_INFRA = ['yudo', 'saikai', 'kaihatsu'], PRESET_HZ = ['flood', 'dosha'];
   // 重ねたものが全部出ているか（出ていれば、ボタンをもう一度押すと外す）
   const presetOn = () => state.lp && state.lpc === 'r5' && PRESET_INFRA.every((id) => state.infra.includes(id)) && PRESET_HZ.every((id) => state.hazards.includes(id));
@@ -1829,7 +1829,12 @@
     $('kidsRow').hidden = !isKids();
     $('shiireRow').hidden = !isShiire();
     for (const b of $('shiireSub').querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
-    $('shiirePreset').textContent = presetOn() ? '重ねたものを外す' : '仕入れ用に重ねる';
+    $('shiirePreset').textContent = presetOn() ? 'まとめて表示をやめる' : '判断材料をまとめて表示';
+    $('shiireHelp').hidden = !isShiire();
+    $('shiireHelp').innerHTML = presetOn()
+      ? '<b>まとめて表示中：</b>町の色（人口×地価）の上に、①<b>地価の点</b>（5年でどれだけ上がったか）、②<b>居住誘導区域</b>（市が人を集めたい場所・緑の面）、③<b>再開発・区画整理</b>、④<b>競合の開発計画</b>（建設業DBの物件の点。拡大すると建築主の名前）、⑤<b>洪水</b>で浸かる範囲と⑥<b>土砂災害</b>の警戒区域を重ねています。色の見方は下の凡例にあります。' +
+        '<br><b>探し方の目安：</b>青い町（人口も地価も伸びる）や水色の町（伸びしろ）の中で、緑の居住誘導区域の内側にあり、洪水・土砂災害の色がかからず、競合の点がまだ少ない場所が候補です。赤い町（人口が減るのに地価が上がっている）は、理由を確かめてから。点や面にマウスを乗せると中身が出ます。'
+      : '「判断材料をまとめて表示」を押すと、土地を仕入れるか考えるときに見たいもの（地価の点・居住誘導区域・再開発・競合の開発計画・洪水・土砂災害）を、この色分けの上に一度に出します。もう一度押すと消えます。';
     $('shiirePreset').setAttribute('aria-pressed', String(presetOn()));
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
@@ -2031,7 +2036,7 @@
       '<div class="gap-grid">' + GAP_CLASSES.map((g, k) => `<span><i style="background:${g.c}"></i><b>${g.n}</b> ${g.d}${shiire ? `<em>${n[k]}</em>` : ''}</span>`).join('') + '</div>' +
       `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。灰色は地価の地点がない町。` +
       '赤い「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
-      '「仕入れ用に重ねる」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
+      '「判断材料をまとめて表示」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
   }
   function crimeNote() {
     const ys = stats && stats.crime ? Object.values(stats.crime.years) : [];
