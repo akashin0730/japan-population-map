@@ -2678,7 +2678,8 @@
 
   // ---- 開発候補（scripts/build_kaihatsu.py）: 道の駅ごと（ホテル）・1kmメッシュごと（住宅・街）に材料の値を持ち、
   //      材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均したものを点数にする。重みは画面で変えられる
-  const DEV_COLORS = [[5, '#ef4444', '上位5%'], [20, '#f97316', '上位5〜20%'], [50, '#facc15', '上位20〜50%'], [101, '#64748b', 'それ以外']];
+  const DEV_COLORS = [[5, '#ef4444', 'とても高い'], [20, '#f97316', '高い'], [50, '#facc15', 'ふつう'], [101, '#64748b', '低い']];
+  const DEV_FF = '#c084fc';  // フェアフィールド（道の駅）がすでにある道の駅の色
   const fk = (v) => v.toLocaleString('ja-JP');
   const DEV = {
     hotel: {
@@ -2768,7 +2769,7 @@
   function ensureDev() {
     if (!ready) return;
     const kind = state.dev;
-    const ids = ['dev-fill', 'dev-line', 'dev-pt', 'dev-rank'];
+    const ids = ['dev-fill', 'dev-line', 'dev-pt', 'dev-ff', 'dev-rank'];
     if (!kind) { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); devShown = ''; drawDevBox(); return; }
     if (!devData[kind]) { devLoad(kind); drawDevBox(); return; }
     if (devDirty || devShown !== kind) {
@@ -2782,10 +2783,15 @@
           paint: { 'line-color': '#0b1220', 'line-width': 0.6 } });
         map.addLayer({ id: 'dev-pt', type: 'circle', source: 'dev', filter: ['==', ['geometry-type'], 'Point'],
           layout: { 'circle-sort-key': ['-', 100, ['get', 'q']] },
-          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['<', ['get', 'q'], 20], 4, 2.2], 10, ['case', ['<', ['get', 'q'], 20], 9, 5.5]],
-            'circle-color': ['get', 'c'], 'circle-stroke-color': ['case', ['==', ['get', 'ff'], 1], '#ffffff', '#0b1220'],
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['==', ['get', 'ff'], 1], 5, ['<', ['get', 'q'], 20], 4, 2.2], 10, ['case', ['==', ['get', 'ff'], 1], 11, ['<', ['get', 'q'], 20], 9, 5.5]],
+            'circle-color': ['case', ['==', ['get', 'ff'], 1], DEV_FF, ['get', 'c']], 'circle-stroke-color': ['case', ['==', ['get', 'ff'], 1], '#ffffff', '#0b1220'],
             'circle-stroke-width': ['case', ['==', ['get', 'ff'], 1], 2.5, 0.8] } });
-        map.addLayer({ id: 'dev-rank', type: 'symbol', source: 'dev', filter: ['<=', ['get', 'r'], 30],
+        // フェアフィールドがすでにある道の駅には「開業済み」の札を付ける
+        map.addLayer({ id: 'dev-ff', type: 'symbol', source: 'dev', filter: ['==', ['get', 'ff'], 1], minzoom: 5.5,
+          layout: { 'text-field': ['step', ['zoom'], 'FF開業済み', 9, ['concat', 'フェアフィールド開業済み\n', ['get', 'n']]], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11,
+            'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-max-width': 20, 'text-allow-overlap': false },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': '#7e22ce', 'text-halo-width': 2 } });
+        map.addLayer({ id: 'dev-rank', type: 'symbol', source: 'dev', filter: ['all', ['<=', ['get', 'r'], 30], ['!=', ['get', 'ff'], 1]],
           layout: { 'text-field': ['to-string', ['get', 'r']], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-allow-overlap': true },
           paint: { 'text-color': '#0b1220', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
       } else map.getSource('dev').setData(geo);
@@ -2815,12 +2821,21 @@
     // スライダーを動かしている途中に作り直すとつまみが外れるので、重みの部分は種類が変わったときだけ作る
     if (devBoxKey !== kind) {
       devBoxKey = kind;
-      box.innerHTML = '<div class="dev-w">' + D.factors.map((f, k) =>
+      const n = devData[kind].length, unit = kind === 'hotel' ? '駅' : 'マス';
+      let lo = 1;
+      const rows = DEV_COLORS.map(([t, c, lab]) => {
+        const hi = Math.min(n, Math.round(n * t / 100));
+        const r = `<span class="k"><i style="background:${c}"></i><b>${lab}</b>　${lo.toLocaleString('ja-JP')}〜${hi.toLocaleString('ja-JP')}位${t <= 100 ? `（上位${t}%まで）` : ''}</span>`;
+        lo = hi + 1;
+        return r;
+      });
+      box.innerHTML = `<div class="dev-legend"><div class="dev-lh">色は、点数で全国${n.toLocaleString('ja-JP')}${unit}を並べたときの順位です</div>` + rows.join('') +
+        (kind === 'hotel' ? `<span class="k dev-ffk"><i style="background:${DEV_FF};box-shadow:0 0 0 2px #fff"></i><b>フェアフィールド・バイ・マリオットがすでにある道の駅</b>（${devData[kind].filter((o) => o.ff).length}駅、紫の大きい点と「開業済み」の札。一覧からは外しています）</span>` : '') +
+        `<div class="dev-lh">点数（0〜100）は、下の材料それぞれで全国の中で何番目か（一番よい所が100、一番悪い所が0）を出し、右の重みで平均したものです。100に近いほど、選んだ条件がそろっています。</div></div>` +
+        '<div class="dev-w">' + D.factors.map((f, k) =>
         `<label title="0にするとこの材料を使いません"><span>${f.n}</span><input type="range" min="0" max="3" step="1" value="${D.w[k]}" data-k="${k}"><b>${D.w[k]}</b></label>`).join('') + '</div>' +
         `<div class="dev-ctl"><select id="devPref" aria-label="都道府県でしぼる"><option value="">全国</option>${devPrefs().map((p) => `<option${p === state.dpref ? ' selected' : ''}>${p}</option>`).join('')}</select>` +
         '<button type="button" id="devReset">重みを戻す</button><button type="button" id="devHz" title="洪水・土砂災害のハザードを重ねます">災害も重ねる</button></div>' +
-        '<div class="dev-legend">' + DEV_COLORS.map(([, c, t]) => `<span class="k"><i style="background:${c}"></i>${t}</span>`).join('') +
-        (kind === 'hotel' ? '<span class="k"><i style="background:#64748b;box-shadow:0 0 0 2px #fff"></i>フェアフィールド（道の駅）開業済み</span>' : '') + '</div>' +
         '<ol class="dev-list" id="devList"></ol>' +
         `<div class="hint dev-note">${kind === 'hotel'
           ? '全国の道の駅（国土交通省に登録された1,234駅）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。宿・名所・温泉は OpenStreetMap の登録の数なので、載っていないものは数えていません。土地の空き、用途地域、自治体の意向、実際の宿泊需要（宿泊統計）は入っていません。'
@@ -2830,20 +2845,21 @@
     const list = [], used = new Set();
     for (const o of devRanked) {
       if (state.dpref && !(muniTable && muniTable[o.c] && muniTable[o.c].pref === state.dpref)) continue;
+      if (o.ff) continue;  // すでにフェアフィールドがある道の駅は「次の候補」ではないので一覧から外す
       const key = kind === 'hotel' ? o.i : o.c + devName(o);
       if (used.has(key)) continue;
       used.add(key); list.push(o);
       if (list.length >= 20) break;
     }
     $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)}">${o.r.toLocaleString('ja-JP')}</em>` +
-      `<span>${devName(o)}${o.ff ? '（開業済み）' : ''}<small>${devPlace(o)}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
+      `<span>${devName(o)}<small>${devPlace(o)}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
   }
   function devTipHtml(o) {
     const D = DEV[state.dev];
     return `<div class="n">${state.dev === 'hotel' ? o.n : `${devName(o)}（1kmメッシュ ${o.m}）`}</div><div class="d">${devPlace(o)}</div>` +
-      `<div class="d">${D.name}の候補としての点数（独自の目安）</div>` +
-      `<div class="v">${o.s.toFixed(0)}点 <span class="sm">全国 ${o.r.toLocaleString('ja-JP')}位 / ${devData[state.dev].length.toLocaleString('ja-JP')}</span></div>` +
-      (o.ff ? '<div class="d"><b>フェアフィールド・バイ・マリオット（道の駅）がすでにあります</b></div>' : '') +
+      `<div class="d">${D.name}の候補としての点数（0〜100、独自の目安）</div>` +
+      `<div class="v">${o.s.toFixed(0)}点 <span class="sm">全国 ${o.r.toLocaleString('ja-JP')}位 / ${devData[state.dev].length.toLocaleString('ja-JP')}（${DEV_COLORS.find(([t]) => o.q < t)[2]}）</span></div>` +
+      (o.ff ? `<div class="dev-ffb">フェアフィールド・バイ・マリオットがすでにあります（開業済み）</div>` : '') +
       '<div class="dev-bars">' + D.factors.map((f, k) => `<div class="${D.w[k] ? '' : 'off'}"><span>${f.n}${D.w[k] ? ` ×${D.w[k]}` : ''}</span><i><s style="width:${D.pct[k][o.i].toFixed(0)}%"></s></i><b>${D.pct[k][o.i].toFixed(0)}</b></div><div class="d">${f.d(o)}</div>`).join('') + '</div>';
   }
   function devTip(e) {
