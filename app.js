@@ -1945,6 +1945,7 @@
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
     $('kidsRow').hidden = !isKids();
+    for (const b of $('devMetric').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === 'gap' ? isShiire() : isCdb()));
     $('cdbRow').hidden = !isCdb();
     for (const b of $('cdbSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('shiireRow').hidden = !isShiire();
@@ -2003,7 +2004,7 @@
       kind.classList.toggle('future', state.year >= 2030);
     }
     for (const g of ['unit', 'metric']) {
-      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids()) || (g === 'metric' && b.dataset.v === 'gap' && isShiire()) || (g === 'metric' && b.dataset.v === 'cdb_k' && isCdb())));
+      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids())));
     }
     for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
     for (const b of $('transport').querySelectorAll('button:not([data-pts])')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
@@ -2071,6 +2072,17 @@
     const b = ev.target.closest('button');
     if (!b) return;
     state.metric = b.dataset.v;
+    setYear(state.year);
+    hideTip();
+  });
+
+  // 開発欄の「土地仕入れ」「建設業」は市区町村の色分け（指標）を切り替える。もう一度押すと白地図に戻す
+  $('devMetric').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const on = b.dataset.v === 'gap' ? isShiire() : isCdb();
+    state.metric = on ? 'blank' : b.dataset.v;
+    if (!on && b.dataset.v === 'gap' && (state.year < 2030 || state.year > 2050)) state.year = 2040;
     setYear(state.year);
     hideTip();
   });

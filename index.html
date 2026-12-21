@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://akashin0730.github.io/japan-population-map/og.png">
 <meta name="theme-color" content="#0f172a">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 <script>if (/[?&]og\b/.test(location.search)) document.body.classList.add("og");</script>
@@ -58,22 +58,10 @@
       <button data-v="solo" title="65歳以上のひとり暮らし世帯が世帯に占める割合（2020年は国勢調査、2025〜2050年は独自試算）">独居高齢者</button>
       <button data-v="foreign" title="外国人住民の割合（2026年1月）">外国人</button>
       <button data-v="migr" title="日本人の国内の転入超過（2025年、人口千人あたり）">転入超過</button>
-      <button data-v="cdb_k" title="建設業の許可のある会社の数・廃業（建設業DB、毎日更新）">建設会社</button>
       <button data-v="build" title="その年に工事が始まった建物の床面積（建築着工統計、市区町村別・用途別）">建築着工</button>
-      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="crime" title="ひったくり・車上ねらい・自転車盗など街頭の窃盗の件数（人口千人あたり、1年間）。都道府県警察の犯罪オープンデータ">犯罪</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button><button data-v="gap" title="次に土地を仕入れる場所の目安：将来の人口・世帯の増減と、地価の上がり方">土地仕入れ</button>
+      <button data-v="er" title="住んでいる場所から一番近い救急病院までの直線距離">救急まで</button><button data-v="sm" title="住んでいる場所から一番近いスーパー・ショッピングモールまでの直線距離">スーパーまで</button><button data-v="crime" title="ひったくり・車上ねらい・自転車盗など街頭の窃盗の件数（人口千人あたり、1年間）。都道府県警察の犯罪オープンデータ">犯罪</button><button data-v="kids" title="保育・近さ・医療費・子どもの転入と出生率から出した、子育てしやすさの独自の点数">子育て</button>
     </div>
   </div>
-
-  <div class="row base-row" id="shiireRow" hidden>
-    <span class="label">仕入れ</span>
-    <div class="seg" id="shiireSub">
-      <button data-v="gap" title="将来の人口の増減（2025年から）と、住宅地の地価の5年間の上がり方を組み合わせた6つの区分">人口×地価</button>
-      <button data-v="hh" title="世帯数が2025年からどれだけ増減するか（分譲・賃貸の需要の目安、独自試算）">世帯の増減</button>
-      <button data-v="lpr" title="住宅地の地価公示・地価調査の地点の、2021→2026年の5年間の変動率の中央値">地価の上がり方</button>
-      <button id="shiirePreset" class="wide" title="土地を仕入れるか考えるときに見たいものを、ボタン1つでまとめて地図に出します。もう一度押すと消えます">判断材料をまとめて表示</button>
-    </div>
-  </div>
-  <p id="shiireHelp" class="hint" hidden></p>
 
   <div class="row base-row" id="kidsRow" hidden>
     <span class="label">子育て</span>
@@ -84,16 +72,6 @@
       <button data-v="k_iryo" title="子どもの医療費の助成が何歳まで出るか（通院、2025年4月）">医療費</button>
       <button data-v="k_mig" title="5年間で子ども（2021年の0〜9歳→2026年の5〜14歳）がどれだけ増えたか">子の増減</button>
       <button data-v="k_tfr" title="合計特殊出生率（2018〜2022年）">出生率</button>
-    </div>
-  </div>
-
-  <div class="row base-row" id="cdbRow" hidden>
-    <span class="label">建設業</span>
-    <div class="seg" id="cdbSub">
-      <button data-v="cdb_k" title="建設業の許可のある会社の数を人口千人あたりにしたもの（本店の所在地）">人口あたり</button>
-      <button data-v="cdb_kn" title="建設業の許可のある会社の数（本店の所在地）">会社の数</button>
-      <button data-v="cdb_x" title="直近12か月に廃業・解散した建設会社の数（法人番号の閉鎖、合併を除く）">廃業の数</button>
-      <button data-v="cdb_xr" title="直近12か月の廃業・解散 ÷ 建設関連の会社の数">廃業率</button>
     </div>
   </div>
 
@@ -143,6 +121,13 @@
 
   <div class="hz">
     <span class="label">開発</span>
+    <div class="dev-groups">
+    <div class="dev-sub">市区町村で見る</div>
+    <div class="chips" id="devMetric" aria-label="市区町村ごとに色分けする">
+      <button data-v="gap" aria-pressed="false" title="次に土地を仕入れる場所の目安：将来の人口・世帯の増減と、地価の上がり方（市区町村ごとに色分け）">土地仕入れ</button>
+      <button data-v="cdb_k" aria-pressed="false" title="建設業の許可のある会社の数・廃業（建設業DB、毎日更新、市区町村ごとに色分け）">建設業</button>
+    </div>
+    <div class="dev-sub">候補地の点数を出す（青いほど候補）</div>
     <div class="chips" id="devChips" aria-label="開発の候補地を探す">
       <button data-v="hotel" aria-pressed="false" title="道の駅ごとに、周りの観光・温泉・宿の少なさ・高速IC・空港や新幹線・人口から、ホテルを建てる候補としての点数を出します（独自の目安）">ホテル（道の駅）</button>
       <button data-v="town" aria-pressed="false" title="1kmメッシュごとに、将来の人口・働き手の増減・駅の近さ・地価の動きから、住宅・街づくりの候補としての点数を出します（独自の目安）">住宅・街</button>
@@ -152,7 +137,29 @@
       <button data-v="retail" aria-pressed="false" title="商圏（5km）の人口と伸び、前の道の交通量、競合のお店の少なさから、商業施設の候補としての点数を出します（独自の目安）">商業施設</button>
       <button data-v="solo" aria-pressed="false" title="20〜39歳の伸び、駅の近さ、大学・専門学校から、単身向け賃貸の候補としての点数を出します（独自の目安）">単身向け賃貸</button>
     </div>
+    </div>
   </div>
+  <div class="row base-row" id="shiireRow" hidden>
+    <span class="label">仕入れ</span>
+    <div class="seg" id="shiireSub">
+      <button data-v="gap" title="将来の人口の増減（2025年から）と、住宅地の地価の5年間の上がり方を組み合わせた6つの区分">人口×地価</button>
+      <button data-v="hh" title="世帯数が2025年からどれだけ増減するか（分譲・賃貸の需要の目安、独自試算）">世帯の増減</button>
+      <button data-v="lpr" title="住宅地の地価公示・地価調査の地点の、2021→2026年の5年間の変動率の中央値">地価の上がり方</button>
+      <button id="shiirePreset" class="wide" title="土地を仕入れるか考えるときに見たいものを、ボタン1つでまとめて地図に出します。もう一度押すと消えます">判断材料をまとめて表示</button>
+    </div>
+  </div>
+  <p id="shiireHelp" class="hint" hidden></p>
+
+  <div class="row base-row" id="cdbRow" hidden>
+    <span class="label">建設業</span>
+    <div class="seg" id="cdbSub">
+      <button data-v="cdb_k" title="建設業の許可のある会社の数を人口千人あたりにしたもの（本店の所在地）">人口あたり</button>
+      <button data-v="cdb_kn" title="建設業の許可のある会社の数（本店の所在地）">会社の数</button>
+      <button data-v="cdb_x" title="直近12か月に廃業・解散した建設会社の数（法人番号の閉鎖、合併を除く）">廃業の数</button>
+      <button data-v="cdb_xr" title="直近12か月の廃業・解散 ÷ 建設関連の会社の数">廃業率</button>
+    </div>
+  </div>
+
   <div id="devBox" hidden></div>
 
   <div class="hz">
@@ -286,6 +293,6 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>
