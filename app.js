@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 46;
+  const DATA_V = 47;
   // ---- 建設業DB（akashin0730/construction-db）: 毎日の更新でそちらの GitHub Pages に書き出した地図用ファイルを直接読む（construction-db の scripts/map_export.py）
   const CDB = 'https://akashin0730.github.io/construction-db/map/';
   const CDB_KEYS = ['cdb_k', 'cdb_kn', 'cdb_x', 'cdb_xr'];
@@ -417,6 +417,7 @@
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
   const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
   const MAR_B = { rc: 'ザ・リッツ・カールトン', bvl: 'ブルガリ', sr: 'セントレジス', ed: 'エディション', jw: 'JWマリオット', lc: 'ラグジュアリーコレクション', w: 'W ホテル', mh: 'マリオット', sh: 'シェラトン', wi: 'ウェスティン', re: 'ルネッサンス', ac: 'オートグラフ コレクション', tp: 'トリビュート ポートフォリオ', dh: 'デザインホテルズ', cy: 'コートヤード・バイ・マリオット', fp: 'フォーポイント', al: 'アロフト', mx: 'モクシー', acx: 'ACホテル・バイ・マリオット', ff: 'フェアフィールド・バイ・マリオット' };
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rz = (a, b) => ['interpolate', ['linear'], ['zoom'], 5, a, 13, b];
   const PTS = {
     hosp: { g: 'life', name: '病院', chip: '#f43f5e', src: 'hospitals', attr: ATTR_KSJ('病院（医療機関 2020年）'), minzoom: 0,
@@ -509,19 +510,6 @@
       tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.o}・${p.t}</div><div class="v sm">${(p.mw / 1000).toFixed(2)}GW（${p.mw.toLocaleString('ja-JP')}MW）</div>` +
         `<div class="d">${NPP_S[p.s]}${p.c ? '・建設中' : ''}</div>` + (p.m ? `<div class="d">${p.m}</div>` : '') +
         `<div class="d">${p.ad}・${p.a}エリア</div><div class="d">2026年11月時点の目安。資源エネルギー庁・原子力規制委員会・日本原子力産業協会などの公開情報から</div>` },
-    // 建設物件（建設業DB: 東京都・横浜市・千葉市・立川市の標識設置届と、業界紙・各社リリースの見出し。毎日更新）
-    cproj: { g: 'ind', name: '建設物件', chip: '#f97316', url: CDB + 'projects.geojson', attr: '建設物件：' + CDB_SITE + '（自治体の標識設置届・業界紙・各社リリースの見出しをもとに作成）', minzoom: 0,
-      layout: { 'circle-sort-key': ['case', ['==', ['get', 'g'], 'address'], 1, 0] },
-      paint: { 'circle-radius': rz(['case', ['==', ['get', 'g'], 'address'], 3, 4], ['case', ['==', ['get', 'g'], 'address'], 7.5, 9]),
-        'circle-color': ['case', ['==', ['get', 'g'], 'address'], ['match', ['get', 'st'], ['計画（届出）', '計画'], '#a78bfa', ['着工', '上棟'], '#f97316', ['受注', '落札'], '#facc15', '竣工', '#4ade80', '#94a3b8'], 'rgba(0,0,0,0)'],
-        'circle-stroke-color': ['case', ['==', ['get', 'g'], 'address'], '#0b1220', ['match', ['get', 'st'], ['計画（届出）', '計画'], '#a78bfa', ['着工', '上棟'], '#f97316', ['受注', '落札'], '#facc15', '竣工', '#4ade80', '#94a3b8']],
-        'circle-stroke-width': ['case', ['==', ['get', 'g'], 'address'], 0.8, 2] }, label: 13,
-      legend: '<span class="k"><i style="background:#a78bfa"></i>計画（標識設置届など）</span><span class="k"><i style="background:#facc15"></i>受注・落札</span><span class="k"><i style="background:#f97316"></i>着工・上棟</span><span class="k"><i style="background:#4ade80"></i>竣工</span><span class="k"><i style="background:transparent;box-shadow:0 0 0 2px #f97316"></i>位置は市区町村の中心（見出しから読み取ったもの）</span><div>' + CDB_SITE + 'が毎日集めている建設物件のうち、位置が分かったもの。計画は東京都・横浜市・千葉市・立川市の中高層建築物の標識設置届（大きめの建物の計画）、受注・着工・竣工は業界紙（日刊建設工業新聞・建設通信新聞）と各社のプレスリリースの見出しから。全国のすべての工事ではありません。点を押すと出典を開きます。</div>',
-      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.st || ''}${p.d ? `・${p.d}` : ''}</div>` +
-        (p.u || p.fl || p.ar ? `<div class="d">${[p.u, p.fl ? `${p.fl}階` : '', p.ar ? `延べ${Number(p.ar).toLocaleString('ja-JP')}㎡` : '', p.un ? `${p.un}戸` : ''].filter(Boolean).join('・')}</div>` : '') +
-        (p.o ? `<div class="d">施主：${p.o}</div>` : '') + (p.ds ? `<div class="d">設計：${p.ds}</div>` : '') + (p.c ? `<div class="d">施工：${p.c}</div>` : '') +
-        (p.ad ? `<div class="d">${p.ad}${p.g === 'address' ? '' : '（位置は市区町村の中心）'}</div>` : '') +
-        `<div class="d">出典：${p.s}（クリックで開く）・建設業DB</div>` },
     semi: { g: 'ind', name: '半導体工場', chip: '#22d3ee', src: 'semis', attr: '半導体工場：各社の公開情報・報道をもとに作成', minzoom: 0,
       paint: { 'circle-radius': rz(4, 9),
         'circle-color': ['case', ['==', ['get', 's'], 'pl'], 'rgba(34,211,238,0.08)', ['==', ['get', 's'], 'x'], 'rgba(100,116,139,0.3)', ['==', ['get', 's'], 'uc'], '#fde047', ['==', ['get', 'k'], 'w'], '#a78bfa', '#22d3ee'],
@@ -574,6 +562,22 @@
         if (ks.size) return `立地適正化：${ks.has(1) ? '居住' : '都市機能'}誘導区域の中`;
         return yudoCities && code && [code, code.slice(0, 4) + '0', code.slice(0, 3) + '00'].some((c) => yudoCities.has(c)) ? '立地適正化：居住誘導区域の外' : null;
       } },
+    // 開発計画（建設業DB: akashin0730/construction-db の物件データ。scripts/build_projects.py）: 誰が・どこで・何を建てるか
+    kaihatsu: { g: 'land', name: '開発計画（建設業DB）', chip: '#e879f9', src: 'projects', minzoom: 0, legendEl: 'zoneLegend',
+      attr: '開発計画：東京都・都内の区市（CC BY 4.0）、横浜市・千葉市の標識設置届、建設業の新聞の見出し・各社のプレスリリース（建設業DBで集めたもの）',
+      layout: { 'circle-sort-key': ['case', ['has', 'g'], 0, 1] },
+      paint: { 'circle-radius': rz(['case', ['has', 'g'], 2.5, 3.2], ['case', ['has', 'g'], 6, ['interpolate', ['linear'], ['coalesce', ['get', 'f'], 3], 3, 6, 30, 11]]),
+        'circle-color': ['case', ['has', 'g'], 'rgba(0,0,0,0)', ['match', ['get', 'k'], 'r', '#e879f9', 'o', '#fbbf24', 'l', '#38bdf8', 'p', '#a3e635', '#cbd5e1']],
+        'circle-stroke-color': ['case', ['has', 'g'], ['match', ['get', 'k'], 'r', '#e879f9', 'o', '#fbbf24', 'l', '#38bdf8', 'p', '#a3e635', '#cbd5e1'], '#0b1220'],
+        'circle-stroke-width': ['case', ['has', 'g'], 2, 1] }, label: 13,
+      labelText: ['coalesce', ['get', 'o'], ['get', 'c'], ''],
+      legend: () => KH_KIND.map(([k, c, l]) => `<span class="k"><i style="background:${c}"></i>${l}</span>`).join('') +
+        '<span class="k"><i style="background:transparent;box-shadow:inset 0 0 0 2px #e879f9"></i>位置は市区町村の中心（記事から）</span>' +
+        '<div>建設業DBが毎日集めている建設物件のうち、位置の分かる約700件（2026年12月20日時点）。塗った点は東京都・都内の区市・横浜市・千葉市の「標識設置届」（中高層の建物の計画の届出）で、建物の場所です。円が大きいほど階数が多い。輪の点は建設業の新聞の見出しや各社のプレスリリースから読んだもので、位置は市区町村の中心のおおよそです。ズーム13以上で建築主（なければ施工）の名前が出ます。届出のない地域や記事にならない計画は入っていないので、競合のすべてではありません。</div>',
+      tip: (p) => `<div class="n">${esc(p.n)}</div><div class="d">${esc(p.s || '')}${p.d ? `・${p.d.replace(/-/g, '/')}` : ''}${p.u ? `・${esc(p.u)}` : ''}</div>` +
+        (p.f || p.a || p.h ? `<div class="d">${[p.f ? `${p.f}階` : '', p.a ? `延べ${Math.round(p.a).toLocaleString('ja-JP')}㎡` : '', p.h ? `${p.h}戸` : ''].filter(Boolean).join('・')}</div>` : '') +
+        (p.o ? `<div class="d">建築主：${esc(p.o)}</div>` : '') + (p.ds ? `<div class="d">設計：${esc(p.ds)}</div>` : '') + (p.c ? `<div class="d">施工：${esc(p.c)}</div>` : '') +
+        `<div class="d">${p.g ? '位置は市区町村の中心（おおよそ）・' : ''}出典：${esc(p.sn || '')}${p.url && /^https:\/\//.test(p.url) ? `（<a href="${esc(p.url)}" target="_blank" rel="noopener">元の記事・資料</a>）` : ''}</div>` },
     // 再開発の手がかり: 都市再生特別地区・高度利用地区・土地区画整理事業（同じく A55-24）
     saikai: { g: 'land', name: '再開発・区画整理', chip: '#f43f5e', fill: true, vec: 'toshikei', layer: 'a', minzoom: 3, legendEl: 'zoneLegend',
       attr: '再開発・区画整理：国土交通省「国土数値情報（都市計画決定情報）」を加工して作成',
@@ -605,6 +609,8 @@
       tip: (p) => `<div class="n">${p.n}（バス停）</div><div class="d">${{ 1: '民間の路線バス', 2: '公営バス', 3: 'コミュニティバス', 4: 'デマンドバス' }[p.t] || 'バス'}・${p.o}</div>` +
         (p.r ? `<div class="d">系統 ${p.c}：${p.r}${p.c > 6 ? ' など' : ''}</div>` : '') + '<div class="d">出典：国土数値情報（バス停留所 2022年度）</div>' },
   };
+  // 開発計画の分類（scripts/build_projects.py の k）
+  const KH_KIND = [['r', '#e879f9', '住宅・マンション'], ['o', '#fbbf24', '事務所・お店・ホテル'], ['l', '#38bdf8', '物流・工場・データセンター'], ['p', '#a3e635', '学校・役所など公共'], ['x', '#cbd5e1', 'そのほか・不明']];
   // ---- 立地適正化: データのある市町村（区域の外にいることを言えるのはこの市町村だけ）
   let yudoCities = null;
   PTS.yudo.onload = () => fetch(`data/yudo_cities.json?v=${DATA_V}`).then((r) => r.json()).then((a) => { yudoCities = new Set(a); ensurePts(); });
@@ -1520,13 +1526,13 @@
     }
     return shiireCache[ck];
   }
-  // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・洪水・土砂災害をまとめて重ねる
+  // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
   function shiirePreset() {
     state.metric = 'gap';
     state.unit = 'muni';
     if (state.year < 2030 || state.year > 2050) state.year = 2040;
     state.lp = true; state.lpc = 'r5';
-    for (const id of ['yudo', 'saikai']) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
+    for (const id of ['yudo', 'saikai', 'kaihatsu']) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
     for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
   }
   // ---- 気候の将来（独自試算、scripts/build_climate.py）: アメダス平年値（1991〜2020年）を、気象庁リーフレットの
@@ -2082,7 +2088,7 @@
       '<div class="gap-grid">' + GAP_CLASSES.map((g, k) => `<span><i style="background:${g.c}"></i><b>${g.n}</b> ${g.d}${shiire ? `<em>${n[k]}</em>` : ''}</span>`).join('') + '</div>' +
       `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。灰色は地価の地点がない町。` +
       '赤い「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
-      '「仕入れ用に重ねる」を押すと、地価の点・居住誘導区域・再開発・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
+      '「仕入れ用に重ねる」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
   }
   function cdbNote() {
     if (cdbFailed) return '<div class="note">建設業DBのデータを読み込めませんでした。時間をおいて開き直してください。</div>';
@@ -2695,12 +2701,6 @@
     const src = e.features[0] && e.features[0].properties.src;
     if (src && /^https:\/\//.test(src)) window.open(src, '_blank', 'noopener');
   });
-  map.on('click', 'cproj-pt', (e) => {
-    const u = e.features[0] && e.features[0].properties.url;
-    if (u && /^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener');
-  });
-  map.on('mouseenter', 'cproj-pt', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'cproj-pt', () => { map.getCanvas().style.cursor = ''; });
   map.on('click', 'camp-pt', (e) => {
     const w = e.features[0] && e.features[0].properties.w;
     if (w && /^https?:\/\//.test(w)) window.open(w, '_blank', 'noopener');

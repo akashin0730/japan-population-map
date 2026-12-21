@@ -123,6 +123,11 @@ OpenStreetMap の計画線（ODbL）は、この環境から Overpass API に接
 - 「人口×地価」の6区分：人口が2025年から増える／減る × 地価が5年で+5%以上／-5%〜+5%／-5%未満。年（2030〜2050年）ごとに区分を持つ。
 - 路線価（国税庁）は機械で読めるデータの公開がないため使っていない。
 
+## 開発計画（建設業DB）
+- `python3 scripts/build_projects.py <construction-db>/public/data/project_construction.parquet` → `data/projects.geojson`（`pip install duckdb` が要る）。元は [construction-db](https://github.com/akashin0730/construction-db) の `scripts/projects.py` が毎日集める物件データ。
+- 位置のある物件だけを使う。標識設置届（東京都・都内の区市・横浜市・千葉市）は建物の住所の位置、新聞の見出し・プレスリリースは市区町村の中心（同じ場所の点は渦巻き状に少しずらす）。
+- 用途と名前から 住宅／事務所・お店・ホテル／物流・工場／公共／そのほか に分ける。新しい物件を反映するには、construction-db を取り直してこのスクリプトを実行し直す。
+
 ## 施設（橋・トンネル・ダム・港・空港）
 - 橋・トンネル：国土地理院ベクトルタイル（地理院地図Vector）の `road`（ftCode 2703/2713/2723 橋・高架、2704/2714/2724 トンネル）と `railway`（railState）をブラウザで直接表示（ズーム11以上）。高架道路も「橋・高架」に含まれる。名前や建設年はない。
 - ダム・港：同じベクトルタイルの注記（annoCtg 521 ダム、431 港）を `scripts/gsi_labels.py` で全国のズーム11タイルから取り出した点（名前の付いた主なもの）。国土数値情報のダム・港湾データは「非商用」のため使っていない。
