@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 53;
+  const DATA_V = 54;
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -413,6 +413,7 @@
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
   const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
   const GENSEN_ATTR = '温泉の源泉：<a href="https://www.gsj.jp/Map/JP/geothermal_resources.html" target="_blank" rel="noopener">産総研 地質調査総合センター「日本温泉・鉱泉分布図及び一覧（第2版）」</a>（金原・長谷川, 2005）を加工して作成';
+  const GEOL_ATTR = '地質図：<a href="https://gbank.gsj.jp/seamless/" target="_blank" rel="noopener">産総研 地質調査総合センター「20万分の1日本シームレス地質図V2」</a>';
   const MAR_B = { rc: 'ザ・リッツ・カールトン', bvl: 'ブルガリ', sr: 'セントレジス', ed: 'エディション', jw: 'JWマリオット', lc: 'ラグジュアリーコレクション', w: 'W ホテル', mh: 'マリオット', sh: 'シェラトン', wi: 'ウェスティン', re: 'ルネッサンス', ac: 'オートグラフ コレクション', tp: 'トリビュート ポートフォリオ', dh: 'デザインホテルズ', cy: 'コートヤード・バイ・マリオット', fp: 'フォーポイント', al: 'アロフト', mx: 'モクシー', acx: 'ACホテル・バイ・マリオット', ff: 'フェアフィールド・バイ・マリオット' };
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rz = (a, b) => ['interpolate', ['linear'], ['zoom'], 5, a, 13, b];
@@ -610,6 +611,21 @@
     lf: { g: 'geo', name: '地形分類', chip: '#ffaa00', custom: true, ensure: (on) => ensureLandform(on), legendEl: 'geoLegend', layerFill: true,
       legend: () => lfLegend(),
       here: (ps) => { const t = ps[0] && lfTable && lfTable[ps[0].i]; return t && [`地形：${t[0]}`, ...(t[3] ? [`<span class="sm">${t[3]}</span>`] : [])]; } },
+    // 地質図：産総研「20万分の1日本シームレス地質図V2」の Web API タイル（政府標準利用規約2.0）。マウスの位置の地質は凡例 API（geolAt）
+    geol: { g: 'geo', name: '地質図', chip: '#eab308', raster: 'https://gbank.gsj.jp/seamless/v2/api/1.2/tiles/{z}/{y}/{x}.png', rmin: 0, rmax: 13, legendEl: 'geoLegend', opacity: 0.6,
+      attr: GEOL_ATTR,
+      legend: '<div>岩石の種類と、できた時代で色分けした地質図（産総研「20万分の1日本シームレス地質図V2」）。マウスを乗せると、その場所の岩石とできた時代が出ます。ズーム10以上で地層の境界と断層の線も出ます。色の意味の一覧は <a href="https://gbank.gsj.jp/seamless/v2/legend/legend_level3.pdf" target="_blank" rel="noopener">凡例（PDF）</a>。</div>' },
+    // フォッサマグナ：糸魚川−静岡構造線（西の境界）と、東の境界の2説（手作業の目安: scripts/fossa_magna.py）
+    fossa: { g: 'geo', name: 'フォッサマグナ', chip: '#e11d48', line: true, src: 'fossa_w', minzoom: 0, legendEl: 'geoLegend', label: 6,
+      attr: 'フォッサマグナの境界：一般に示される経路をもとに作成した目安',
+      paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 4, 14, 6], 'line-opacity': 0.9 },
+      casing: { width: ['interpolate', ['linear'], ['zoom'], 5, 4.5, 10, 6.5, 14, 9], blank: '#ffffff', dark: '#0b1220' },
+      legend: '<span class="k"><i class="ln" style="background:#e11d48"></i>糸魚川−静岡構造線（西の境界）</span><span class="k"><i class="ln" style="background:repeating-linear-gradient(90deg,#e11d48 0 5px,transparent 5px 8px)"></i>東の境界の説（新発田−小出構造線・柏崎−千葉構造線）</span>' +
+        '<div>フォッサマグナ（中央地溝帯）は、本州の真ん中を南北に横切る、新しい地層で埋まった大きな溝です。西の境界は糸魚川−静岡構造線ではっきりしていますが、東の境界は新しい地層や火山に覆われていて、はっきりしません（よく挙げられる2つの説を点線で示します）。線は一般に示される経路をなぞった数kmくらいの目安で、断層の正確な位置ではありません。実際の岩石は「地質図」を一緒に重ねると見られます。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">位置は数kmくらいの目安</div>` },
+    fossae: { g: 'none', with: 'fossa', name: 'フォッサマグナ（東）', line: true, src: 'fossa_e', minzoom: 0, label: 6,
+      paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 3, 14, 5], 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] },
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">東の境界ははっきりせず、説が分かれます。位置は数kmくらいの目安</div>` },
     // バス路線・バス停（国土数値情報 N07-22・P11-22、令和4年度、CC BY 4.0: scripts/build_bus.py）
     bus: { g: 'tr', name: 'バス', chip: '#22c55e', line: true, vec: 'bus', layer: 'r', minzoom: 10, legendEl: 'busLegend',
       attr: 'バス：国土交通省「国土数値情報（バスルート・バス停留所データ 2022年度）」を加工して作成',
@@ -680,6 +696,25 @@
     return { key, v: h ? h[Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)] : NaN };
   }
   const elevText = (r) => r.v === undefined ? '標高：読み込み中…' : Number.isNaN(r.v) ? '標高：データなし（海・湖など）' : `標高：約${r.v < 10 ? r.v.toFixed(1) : Math.round(r.v)}m`;
+
+  // ---- 地質図: マウスの位置の地質（シームレス地質図V2 凡例 API、緯度経度を約100mに丸めてキャッシュ・少し待ってから問い合わせ）
+  const geolCache = new Map();
+  let geolTimer = null;
+  function geolAt(ll) {
+    const key = `${ll.lat.toFixed(3)},${ll.lng.toFixed(3)}`;
+    if (geolCache.has(key)) return { key, v: geolCache.get(key) };
+    clearTimeout(geolTimer);
+    geolTimer = setTimeout(() => {
+      fetch(`https://gbank.gsj.jp/seamless/v2/api/1.2/legend.json?point=${key}`).then((r) => r.json()).then((j) => {
+        geolCache.set(key, j && j.symbol ? j : null);
+        const el = document.getElementById('geolLine');
+        if (el && el.dataset.k === key) el.innerHTML = geolText({ v: geolCache.get(key) });
+      }).catch(() => {});
+    }, 250);
+    return { key };
+  }
+  const geolText = (r) => r.v === undefined ? '地質：読み込み中…' : !r.v ? '地質：データなし（海など）' :
+    `地質：${r.v.lithology_ja}（${r.v.group_ja}）<br><span class="sm">できた時代：${r.v.formationAge_ja}</span>`;
 
   // ---- 地形分類（自然地形）: 国土地理院「地形分類」ベクトルタイル提供実験の GeoJSON タイル（z5–16、地理院コンテンツ利用規約）
   // 見えている範囲のタイルだけを読み、1つの GeoJSON ソースにまとめる。z14 の「詳細版」がない場所は z13 の「地域版」を使う
@@ -2216,6 +2251,7 @@
       const l = o.here(map.queryRenderedFeatures(e.point, { layers: [k + '-pt'] }).map((f) => f.properties), code);
       if (l) lines.push(...[].concat(l));
     }
+    if (state.infra.includes('geol')) { const r = geolAt(e.lngLat); lines.push(`<span id="geolLine" data-k="${r.key}">${geolText(r)}</span>`); }
     if (state.infra.includes('relief')) { const r = elevAt(e.lngLat); lines.push(`<span id="elevLine" data-k="${r.key}">${elevText(r)}</span>`); }
     return lines.length ? `<div class="here">${lines.map((l) => `<div class="d">${l}</div>`).join('')}</div>` : '';
   }
