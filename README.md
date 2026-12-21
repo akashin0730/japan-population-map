@@ -29,9 +29,10 @@ URL のハッシュに状態が入る：`#年/単位/指標/基準年/ズーム/
   - `scripts/build_facilities.py` → 病院 `data/hospitals.geojson`（P04-20）、介護施設 `data/care.geojson`（P14-23、利用条件で商用不可の地域を除く）、学校 `data/schools.geojson`・閉校 `data/schools_closed.geojson`（P29-21/23 の比較）、`muni_stats.json` の救急病院までの距離 `er`（1km メッシュの人口で平均）
   - `scripts/build_childcare.py` → `muni_stats.json` の子育てしやすさ `kids`（独自試算、0〜100点）と元の指標 `k_hoiku`（入れなかった子の割合・定員、こども家庭庁 2026年4月）・`k_near`（小学校・小児科までの距離）・`k_iryo`（子どもの医療費助成、2025年4月）・`k_mig`（住基の子どもの増減 2021→2026）・`k_tfr`（合計特殊出生率 2018〜2022）。入力ファイルと計算方法はスクリプトの先頭に書いてある。www.cfa.go.jp・www.mhlw.go.jp に接続できること
   - `scripts/build_misc.py` → 駅の乗降客数 `data/passengers.geojson`（S12-24）
-  - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・道の駅・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
+  - `scripts/osm_layers.py` → OpenStreetMap の発電所・送電線・変電所・温泉・廃線跡（`data/*.geojson`）と、お店 `tiles/shops.pmtiles`（`tippecanoe -f -o tiles/shops.pmtiles -l sh -Z8 -z14 -r1 --drop-densest-as-needed shops.geojsonl`）
   - `scripts/semis.py` → 主な半導体工場（手作業、`data/semis.geojson`）
   - `scripts/breweries.py` → ビール工場・酒蔵・蒸溜所・ワイナリー（OpenStreetMap＋大手ビール工場・ウイスキー蒸溜所の手作業の一覧、`data/breweries.geojson`）
+  - `scripts/michinoeki.py` → 道の駅（国土交通省「道の駅」一覧の全駅＋OpenStreetMap の位置、`data/michinoeki.geojson`）。入力は国交省の一覧 xlsx・`japan-latest.osm.pbf`（先に `osmium tags-filter japan-latest.osm.pbf 'nwr/name=*道の駅*' 'nwr/name:ja=*道の駅*' 'nwr/official_name=*道の駅*' 'nwr/alt_name=*道の駅*' 'nwr/highway=rest_area,services' -o filtered.osm.pbf` で絞ると速い）・N03 行政区域 geojson
   - `scripts/marriott.py` → マリオット系列ホテル（2026年12月時点の手作業の一覧＋OpenStreetMap の位置、`data/marriott.geojson`）
 - 住まい選びの重ね（2026-12-09 追加）
   - `scripts/build_yudo.py` → 立地適正化計画の居住誘導区域・都市機能誘導区域 `tiles/yudo.pmtiles`（6MB）と、データのある市町村 `data/yudo_cities.json`（国土数値情報 A55-24 の `*_ritteki.geojson`）

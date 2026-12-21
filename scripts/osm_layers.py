@@ -1,4 +1,4 @@
-"""OpenStreetMap（ODbL）から、発電所・送電線・変電所・お店・道の駅・温泉・廃線跡・大きな工場を取り出す。
+"""OpenStreetMap（ODbL）から、発電所・送電線・変電所・お店・温泉・廃線跡・大きな工場を取り出す。
 入手: download.openstreetmap.fr の日本8地方の抽出（scripts/camps.py と同じ）を
   osmium tags-filter -o x_<地方>.osm.pbf <地方>.pbf nwr/power=plant,generator,substation w/power=line \
     nwr/shop=convenience,supermarket,mall,department_store nwr/natural=hot_spring nwr/amenity=public_bath \
@@ -132,7 +132,7 @@ def main(src, outdir):
     dump(plants + [dict(w, properties=dict(w['properties'], s='turbine')) for w in wind], 'power_plants')
     dump(subs, 'substations')
     dump(lines, 'power_lines')
-    dump(michi, 'michinoeki')
+    # 道の駅は scripts/michinoeki.py（国交省の登録一覧＋OSMの位置）で作る
     dump(onsen, 'onsen')
     dump(rails, 'rail_abandoned')
     with open(f'{outdir}/shops.geojsonl', 'w') as f:

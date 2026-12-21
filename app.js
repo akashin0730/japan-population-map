@@ -52,7 +52,7 @@
   const TR_ATTR = '出典：国土交通省「国土数値情報（鉄道・高速道路時系列データ）」を加工して作成';
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
-  const DATA_V = 47;
+  const DATA_V = 54;
   // ---- 建設業DB（akashin0730/construction-db）: 毎日の更新でそちらの GitHub Pages に書き出した地図用ファイルを直接読む（construction-db の scripts/map_export.py）
   const CDB = 'https://akashin0730.github.io/construction-db/map/';
   const CDB_KEYS = ['cdb_k', 'cdb_kn', 'cdb_x', 'cdb_xr'];
@@ -340,7 +340,7 @@
   // ---- 地価: 地価公示（1月1日）と都道府県地価調査（7月1日）の地点。国土数値情報 L01・L02（CC BY 4.0）。scripts/build_landprice.py
   const LP_PRICE = [{ v: 10000, c: '#3b0f70', l: '1万円未満' }, { v: 30000, c: '#6a1d84', l: '〜3万' }, { v: 100000, c: '#9c2e7f', l: '〜10万' },
     { v: 300000, c: '#cd4071', l: '〜30万' }, { v: 1000000, c: '#f1605d', l: '〜100万' }, { v: 3000000, c: '#fd9668', l: '〜300万' }, { v: Infinity, c: '#fcfdbf', l: '300万円以上' }];
-  const LP_CHG = ['#1d4ed8', '#60a5fa', '#bfdbfe', '#e5e7eb', '#fecaca', '#f87171', '#b91c1c'];
+  const LP_CHG = ['#b91c1c', '#f87171', '#fecaca', '#e5e7eb', '#bfdbfe', '#60a5fa', '#1d4ed8'];  // 下がる＝赤、上がる＝青（サイト全体の色の決まり）
   const LP_STEPS = { r: [-10, -3, -0.5, 0.5, 3, 10], r5: [-20, -5, -1, 1, 5, 20], r10: [-30, -10, -2, 2, 10, 30] };
   const LP_USE = { 0: '住宅地', 3: '宅地見込地', 5: '商業地', 9: '工業地', 13: '林地', 20: '林地' };
   let lpLoaded = false;
@@ -416,6 +416,8 @@
   // g: 並べる行（life 暮らし・ind 産業とエネルギー・geo 地形）、src: data/ のファイル、paint: circle か line の見た目、tip: ツールチップ
   const ATTR_KSJ = (what) => `${what}：国土交通省「国土数値情報」を加工して作成`;
   const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+  const GENSEN_ATTR = '温泉の源泉：<a href="https://www.gsj.jp/Map/JP/geothermal_resources.html" target="_blank" rel="noopener">産総研 地質調査総合センター「日本温泉・鉱泉分布図及び一覧（第2版）」</a>（金原・長谷川, 2005）を加工して作成';
+  const GEOL_ATTR = '地質図：<a href="https://gbank.gsj.jp/seamless/" target="_blank" rel="noopener">産総研 地質調査総合センター「20万分の1日本シームレス地質図V2」</a>';
   const MAR_B = { rc: 'ザ・リッツ・カールトン', bvl: 'ブルガリ', sr: 'セントレジス', ed: 'エディション', jw: 'JWマリオット', lc: 'ラグジュアリーコレクション', w: 'W ホテル', mh: 'マリオット', sh: 'シェラトン', wi: 'ウェスティン', re: 'ルネッサンス', ac: 'オートグラフ コレクション', tp: 'トリビュート ポートフォリオ', dh: 'デザインホテルズ', cy: 'コートヤード・バイ・マリオット', fp: 'フォーポイント', al: 'アロフト', mx: 'モクシー', acx: 'ACホテル・バイ・マリオット', ff: 'フェアフィールド・バイ・マリオット' };
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rz = (a, b) => ['interpolate', ['linear'], ['zoom'], 5, a, 13, b];
@@ -471,12 +473,29 @@
       paint: { 'circle-radius': rz(1.5, 4), 'circle-color': ['match', ['get', 'k'], 'c', '#fb923c', 's', '#4ade80', '#e879f9'], 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.5 }, label: 15,
       legend: '<span class="k"><i style="background:#fb923c"></i>コンビニ</span><span class="k"><i style="background:#4ade80"></i>スーパー</span><span class="k"><i style="background:#e879f9"></i>ショッピングモール・百貨店</span><div>拡大（ズーム11以上）すると表示します。OpenStreetMap に登録されたお店で、すべてではありません。</div>',
       tip: (p) => `<div class="n">${p.n || p.b || 'お店'}</div><div class="d">${{ c: 'コンビニ', s: 'スーパー', m: 'ショッピングモール・百貨店' }[p.k]}</div><div class="d">出典：© OpenStreetMap contributors</div>` },
-    michi: { g: 'life', name: '道の駅', chip: '#84cc16', src: 'michinoeki', attr: '道の駅：' + ATTR_OSM, minzoom: 0,
-      paint: { 'circle-radius': rz(2.5, 6), 'circle-color': '#84cc16', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 10,
-      tip: (p) => `<div class="n">${p.n}</div><div class="d">道の駅</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    // 道の駅：国交省の登録一覧（全駅）＋位置は OSM（scripts/michinoeki.py）。a=1 は OSM に無く市町村の中心のおおよその位置
+    michi: { g: 'life', name: '道の駅', chip: '#84cc16', src: 'michinoeki', attr: '道の駅：国土交通省「道の駅」一覧・位置は' + ATTR_OSM, minzoom: 0,
+      paint: { 'circle-radius': rz(2.5, 6), 'circle-color': ['case', ['has', 'a'], '#ffffff', '#84cc16'],
+        'circle-stroke-color': ['case', ['has', 'a'], '#65a30d', '#0b1220'], 'circle-stroke-width': ['case', ['has', 'a'], 2, 1] }, label: 10,
+      legend: '<span class="k"><i style="background:#84cc16"></i>道の駅</span><span class="k"><i style="background:#ffffff;box-shadow:inset 0 0 0 2px #65a30d"></i>位置がおおよそ（市町村の中心）</span><div>国土交通省の「道の駅」一覧（2026年9月4日時点の登録 1,234駅）をすべて載せています。位置は OpenStreetMap から。OpenStreetMap で見つからなかった72駅は、所在地の市町村の中心に置いたおおよその位置（白抜きの点）です。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">${p.p}${p.m}${p.y ? '・' + p.y.replace(/^H/, '平成').replace(/^R/, '令和').replace('.', '年') + '月登録' : ''}</div>` +
+        `<div class="d">出典：国土交通省「道の駅」一覧・${p.a ? '位置はおおよそ（市町村の中心）' : '位置：© OpenStreetMap contributors'}</div>` },
     onsen: { g: 'life', name: '温泉', chip: '#f472b6', src: 'onsen', attr: '温泉：' + ATTR_OSM, minzoom: 0,
       paint: { 'circle-radius': rz(2, 5.5), 'circle-color': '#f472b6', 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1 }, label: 11,
       tip: (p) => `<div class="n">${p.n || '温泉'}</div><div class="d">温泉・源泉</div><div class="d">出典：© OpenStreetMap contributors</div>` },
+    // 温泉の源泉：産総研 GT-2「日本温泉・鉱泉分布図及び一覧（第2版）」4,536か所（1997年までのデータ: scripts/gensen.py）
+    gensen: { g: 'life', name: '温泉の源泉', chip: '#ef4444', src: 'gensen', attr: GENSEN_ATTR, minzoom: 0,
+      paint: { 'circle-radius': rz(['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'q'], 0]], 0, 1.8, 100, 6.5], ['interpolate', ['linear'], ['sqrt', ['coalesce', ['get', 'q'], 0]], 0, 4, 100, 14]),
+        'circle-color': ['case', ['!', ['has', 't']], '#94a3b8', ['step', ['get', 't'], '#60a5fa', 25, '#facc15', 34, '#fb923c', 42, '#ef4444']],
+        'circle-opacity': 0.85, 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 0.7 }, label: 10,
+      legend: '<span class="k"><i style="background:#ef4444"></i>42℃以上（高温泉）</span><span class="k"><i style="background:#fb923c"></i>34〜42℃（温泉）</span><span class="k"><i style="background:#facc15"></i>25〜34℃（低温泉）</span><span class="k"><i style="background:#60a5fa"></i>25℃未満（冷鉱泉）</span><span class="k"><i style="background:#94a3b8"></i>温度不明</span><div>色は湧き出すお湯の温度（良い・悪いではありません）、円の大きさは湧出量。産業技術総合研究所 地質調査総合センターの「日本温泉・鉱泉分布図及び一覧（第2版）」の 4,536か所で、1997年までに集めたデータです（それ以降の新しい温泉は入っていません。市町村名も当時のもの）。源泉がいくつもある温泉地は代表的な源泉に湧出量の合計を書いています。位置は40万分の1の地図から読み取ったもので、数百m〜1kmほどずれることがあります。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">温泉・鉱泉の源泉・${p.m}（1997年当時の市町村）</div>` +
+        (p.t != null ? `<div class="v sm">${p.t}℃</div><div class="d">${p.t >= 42 ? '高温泉' : p.t >= 34 ? '温泉' : p.t >= 25 ? '低温泉' : '冷鉱泉（25℃未満）'}</div>` : '<div class="d">温度：不明</div>') +
+        (p.q != null ? `<div class="d">湧出量 毎分 ${p.q.toLocaleString('ja-JP')}L</div>` : '') +
+        (p.ph != null ? `<div class="d">pH ${p.ph}（${p.ph < 3 ? '強い酸性' : p.ph < 6 ? '酸性' : p.ph < 7.5 ? '中性' : p.ph < 8.5 ? '弱アルカリ性' : 'アルカリ性'}）</div>` : '') +
+        (p.d != null ? `<div class="d">${p.d === 0 ? '自然に湧き出す源泉' : `掘った深さ ${p.d.toLocaleString('ja-JP')}m`}</div>` : '') +
+        (p.s ? `<div class="d">泉質：${p.k ? p.k + '（' + p.s + '）' : p.s}</div>` : '') +
+        '<div class="d">出典：産総研 地質調査総合センター「日本温泉・鉱泉分布図及び一覧（第2版）」（1997年までのデータ）</div>' },
     // マリオット系列のホテル（2026年12月時点の手作業の一覧＋OSMの位置: scripts/marriott.py）
     marriott: { g: 'life', name: 'マリオット系列ホテル', chip: '#e11d48', src: 'marriott', attr: 'マリオット系列ホテル：マリオット公式サイトなどの公開情報をもとに作成・位置は' + ATTR_OSM, minzoom: 0,
       layout: { 'circle-sort-key': ['match', ['get', 't'], 'L', 2, 'P', 1, 0] },
@@ -596,6 +615,21 @@
     lf: { g: 'geo', name: '地形分類', chip: '#ffaa00', custom: true, ensure: (on) => ensureLandform(on), legendEl: 'geoLegend', layerFill: true,
       legend: () => lfLegend(),
       here: (ps) => { const t = ps[0] && lfTable && lfTable[ps[0].i]; return t && [`地形：${t[0]}`, ...(t[3] ? [`<span class="sm">${t[3]}</span>`] : [])]; } },
+    // 地質図：産総研「20万分の1日本シームレス地質図V2」の Web API タイル（政府標準利用規約2.0）。マウスの位置の地質は凡例 API（geolAt）
+    geol: { g: 'geo', name: '地質図', chip: '#eab308', raster: 'https://gbank.gsj.jp/seamless/v2/api/1.2/tiles/{z}/{y}/{x}.png', rmin: 0, rmax: 13, legendEl: 'geoLegend', opacity: 0.6,
+      attr: GEOL_ATTR,
+      legend: '<div>岩石の種類と、できた時代で色分けした地質図（産総研「20万分の1日本シームレス地質図V2」）。マウスを乗せると、その場所の岩石とできた時代が出ます。ズーム10以上で地層の境界と断層の線も出ます。色の意味の一覧は <a href="https://gbank.gsj.jp/seamless/v2/legend/legend_level3.pdf" target="_blank" rel="noopener">凡例（PDF）</a>。</div>' },
+    // フォッサマグナ：糸魚川−静岡構造線（西の境界）と、東の境界の2説（手作業の目安: scripts/fossa_magna.py）
+    fossa: { g: 'geo', name: 'フォッサマグナ', chip: '#e11d48', line: true, src: 'fossa_w', minzoom: 0, legendEl: 'geoLegend', label: 6,
+      attr: 'フォッサマグナの境界：一般に示される経路をもとに作成した目安',
+      paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.5, 10, 4, 14, 6], 'line-opacity': 0.9 },
+      casing: { width: ['interpolate', ['linear'], ['zoom'], 5, 4.5, 10, 6.5, 14, 9], blank: '#ffffff', dark: '#0b1220' },
+      legend: '<span class="k"><i class="ln" style="background:#e11d48"></i>糸魚川−静岡構造線（西の境界）</span><span class="k"><i class="ln" style="background:repeating-linear-gradient(90deg,#e11d48 0 5px,transparent 5px 8px)"></i>東の境界の説（新発田−小出構造線・柏崎−千葉構造線）</span>' +
+        '<div>フォッサマグナ（中央地溝帯）は、本州の真ん中を南北に横切る、新しい地層で埋まった大きな溝です。西の境界は糸魚川−静岡構造線ではっきりしていますが、東の境界は新しい地層や火山に覆われていて、はっきりしません（よく挙げられる2つの説を点線で示します）。線は一般に示される経路をなぞった数kmくらいの目安で、断層の正確な位置ではありません。実際の岩石は「地質図」を一緒に重ねると見られます。</div>',
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">位置は数kmくらいの目安</div>` },
+    fossae: { g: 'none', with: 'fossa', name: 'フォッサマグナ（東）', line: true, src: 'fossa_e', minzoom: 0, label: 6,
+      paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 3, 14, 5], 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] },
+      tip: (p) => `<div class="n">${p.n}</div><div class="d">東の境界ははっきりせず、説が分かれます。位置は数kmくらいの目安</div>` },
     // バス路線・バス停（国土数値情報 N07-22・P11-22、令和4年度、CC BY 4.0: scripts/build_bus.py）
     bus: { g: 'tr', name: 'バス', chip: '#22c55e', line: true, vec: 'bus', layer: 'r', minzoom: 10, legendEl: 'busLegend',
       attr: 'バス：国土交通省「国土数値情報（バスルート・バス停留所データ 2022年度）」を加工して作成',
@@ -666,6 +700,25 @@
     return { key, v: h ? h[Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)] : NaN };
   }
   const elevText = (r) => r.v === undefined ? '標高：読み込み中…' : Number.isNaN(r.v) ? '標高：データなし（海・湖など）' : `標高：約${r.v < 10 ? r.v.toFixed(1) : Math.round(r.v)}m`;
+
+  // ---- 地質図: マウスの位置の地質（シームレス地質図V2 凡例 API、緯度経度を約100mに丸めてキャッシュ・少し待ってから問い合わせ）
+  const geolCache = new Map();
+  let geolTimer = null;
+  function geolAt(ll) {
+    const key = `${ll.lat.toFixed(3)},${ll.lng.toFixed(3)}`;
+    if (geolCache.has(key)) return { key, v: geolCache.get(key) };
+    clearTimeout(geolTimer);
+    geolTimer = setTimeout(() => {
+      fetch(`https://gbank.gsj.jp/seamless/v2/api/1.2/legend.json?point=${key}`).then((r) => r.json()).then((j) => {
+        geolCache.set(key, j && j.symbol ? j : null);
+        const el = document.getElementById('geolLine');
+        if (el && el.dataset.k === key) el.innerHTML = geolText({ v: geolCache.get(key) });
+      }).catch(() => {});
+    }, 250);
+    return { key };
+  }
+  const geolText = (r) => r.v === undefined ? '地質：読み込み中…' : !r.v ? '地質：データなし（海など）' :
+    `地質：${r.v.lithology_ja}（${r.v.group_ja}）<br><span class="sm">できた時代：${r.v.formationAge_ja}</span>`;
 
   // ---- 地形分類（自然地形）: 国土地理院「地形分類」ベクトルタイル提供実験の GeoJSON タイル（z5–16、地理院コンテンツ利用規約）
   // 見えている範囲のタイルだけを読み、1つの GeoJSON ソースにまとめる。z14 の「詳細版」がない場所は z13 の「地域版」を使う
@@ -1159,13 +1212,13 @@
     lpr: {
       title: '住宅地の地価の上がり方（2021→2026年の5年間、地点の中央値）',
       stops: [-99, -20, -10, -5, 0, 5, 10, 20, 40],
-      colors: ['#1e3a8a', '#3b82f6', '#93c5fd', '#dbeafe', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d'],
+      colors: ['#7f1d1d', '#b91c1c', '#f97316', '#fdba74', '#e5e7eb', '#93c5fd', '#60a5fa', '#2563eb', '#1e3a8a'],
       fmt: (v) => (v > 0 ? '+' : '') + v + '%',
     },
     gap: {
       title: '人口の増減 × 地価の上がり方',
       stops: [0, 1.5, 2.5, 3.5, 4.5, 5.5],
-      colors: ['#2563eb', '#22d3ee', '#4ade80', '#f43f5e', '#a8a29e', '#57534e'],
+      colors: ['#1d4ed8', '#38bdf8', '#2dd4bf', '#f59e0b', '#a8a29e', '#b91c1c'],
       fmt: (v) => String(v),
     },
     foreign: {
@@ -1495,12 +1548,13 @@
   const isShiire = () => SHIIRE_KEYS.includes(state.metric);
   const isGap = () => state.metric === 'gap';
   const GAP_CLASSES = [
-    { c: '#2563eb', n: '人口↑・地価↑', d: '伸びている（本命。競争も多い）' },
-    { c: '#22d3ee', n: '人口↑・地価→', d: '伸びしろ（地価がまだ追いついていない）' },
-    { c: '#4ade80', n: '人口↑・地価↓', d: '割安かも（理由を要確認）' },
-    { c: '#f43f5e', n: '人口↓・地価↑', d: 'ズレ（地価が先に上がっている）' },
-    { c: '#a8a29e', n: '人口↓・地価→', d: '横ばい' },
-    { c: '#57534e', n: '人口↓・地価↓', d: '縮んでいる' },
+    // 色の決まり（サイト全体）: 青＝良い・増える、赤＝悪い・減る。ここでは 青系＝候補、オレンジ＝注意、灰・赤＝慎重に
+    { c: '#1d4ed8', n: '人口↑・地価↑', d: '候補：伸びている（競争も多い）' },
+    { c: '#38bdf8', n: '人口↑・地価→', d: '候補：伸びしろ（地価がまだ追いついていない）' },
+    { c: '#2dd4bf', n: '人口↑・地価↓', d: '候補：割安かも（下がる理由を確かめる）' },
+    { c: '#f59e0b', n: '人口↓・地価↑', d: '注意：ズレ（人口より先に地価が上がっている）' },
+    { c: '#a8a29e', n: '人口↓・地価→', d: '慎重に：横ばい' },
+    { c: '#b91c1c', n: '人口↓・地価↓', d: '慎重に：縮んでいる' },
   ];
   let shiire = null, shiireLoading = false;
   const shiireCache = {};
@@ -1526,14 +1580,23 @@
     }
     return shiireCache[ck];
   }
-  // 「仕入れ用に重ねる」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
+  // 「判断材料をまとめて表示」: 人口×地価の色分けに、地価の点（5年の変動）・居住誘導区域・再開発・開発計画・洪水・土砂災害をまとめて重ねる
+  const PRESET_INFRA = ['yudo', 'saikai', 'kaihatsu'], PRESET_HZ = ['flood', 'dosha'];
+  // 重ねたものが全部出ているか（出ていれば、ボタンをもう一度押すと外す）
+  const presetOn = () => state.lp && state.lpc === 'r5' && PRESET_INFRA.every((id) => state.infra.includes(id)) && PRESET_HZ.every((id) => state.hazards.includes(id));
   function shiirePreset() {
+    if (presetOn()) {
+      state.lp = false; state.lpc = 'p';
+      state.infra = state.infra.filter((id) => !PRESET_INFRA.includes(id));
+      state.hazards = state.hazards.filter((id) => !PRESET_HZ.includes(id));
+      return;
+    }
     state.metric = 'gap';
     state.unit = 'muni';
     if (state.year < 2030 || state.year > 2050) state.year = 2040;
     state.lp = true; state.lpc = 'r5';
-    for (const id of ['yudo', 'saikai', 'kaihatsu']) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
-    for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
+    for (const id of PRESET_INFRA) if (!state.infra.includes(id)) state.infra = [...state.infra, id];
+    for (const id of PRESET_HZ) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
   }
   // ---- 気候の将来（独自試算、scripts/build_climate.py）: アメダス平年値（1991〜2020年）を、気象庁リーフレットの
   //      21世紀末の気温上昇（2℃上昇・4℃上昇シナリオ）だけずらして数え直したもの。2025年以前は平年値、2075〜2090年まで選べる
@@ -1715,7 +1778,8 @@
     const isMesh = showMesh();
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
-    const dim = state.hazards.length ? 0.35 : 1;
+    // 土地仕入れの色分けは、ハザードを重ねても区分の色が分かるように薄くしすぎない
+    const dim = state.hazards.length ? (isShiire() ? 0.7 : 0.35) : 1;
     const bk = isBlank() ? 0 : 1; // 白地図のときは色分けを出さない
     const muniOp = (k) => ['case', ['has', 'p2020'], 0.92 * dim * k * bk, 0.35 * dim * k * bk];
     // 建物の形を出しているときは、拡大したら色分けを薄くして建物を見やすくする
@@ -1729,7 +1793,10 @@
       }
     }
     for (const h of HAZARDS) {
-      h.tiles.forEach((_, i) => map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none'));
+      h.tiles.forEach((_, i) => {
+        map.setLayoutProperty(`hz-${h.id}-${i}`, 'visibility', state.hazards.includes(h.id) ? 'visible' : 'none');
+        map.setPaintProperty(`hz-${h.id}-${i}`, 'raster-opacity', isShiire() ? 0.6 : 0.9);
+      });
     }
     ensureTransport();
     ensureBuildings();
@@ -1738,6 +1805,7 @@
     ensureChome();
     ensureInfra();
     ensureLand();
+    ensureDev();
     map.setLayoutProperty('blank', 'visibility', isBlank() ? 'visible' : 'none');
     ensureTerrain();
     // 白地図のタイルはズーム5から。それより引いたときは陸地を薄い灰色で塗る
@@ -1879,6 +1947,13 @@
     for (const b of $('cdbSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('shiireRow').hidden = !isShiire();
     for (const b of $('shiireSub').querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
+    $('shiirePreset').textContent = presetOn() ? 'まとめて表示をやめる' : '判断材料をまとめて表示';
+    $('shiireHelp').hidden = !isShiire();
+    $('shiireHelp').innerHTML = presetOn()
+      ? '<b>まとめて表示中：</b>町の色（人口×地価）の上に、①<b>地価の点</b>（5年でどれだけ上がったか）、②<b>居住誘導区域</b>（市が人を集めたい場所・緑の面）、③<b>再開発・区画整理</b>、④<b>競合の開発計画</b>（建設業DBの物件の点。拡大すると建築主の名前）、⑤<b>洪水</b>で浸かる範囲と⑥<b>土砂災害</b>の警戒区域を重ねています。色の見方は下の凡例にあります。' +
+        '<br><b>探し方の目安：</b>青い町（人口も地価も伸びる）や水色の町（伸びしろ）の中で、緑の居住誘導区域の内側にあり、洪水・土砂災害の色がかからず、競合の点がまだ少ない場所が候補です。オレンジの町（人口が減るのに地価が上がっている）は理由を確かめてから、赤い町（人口も地価も下がる）は慎重に。点や面にマウスを乗せると中身が出ます。'
+      : '「判断材料をまとめて表示」を押すと、土地を仕入れるか考えるときに見たいもの（地価の点・居住誘導区域・再開発・競合の開発計画・洪水・土砂災害）を、この色分けの上に一度に出します。もう一度押すと消えます。';
+    $('shiirePreset').setAttribute('aria-pressed', String(presetOn()));
     for (const b of $('kidsSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('buildRow').hidden = !isBuild();
     $('climRow').hidden = !isClim();
@@ -2085,10 +2160,11 @@
     if (shiire) for (const o of Object.values(shiire.muni)) if (o.g[i]) n[o.g[i] - 1]++;
     const th = shiire ? shiire.th : [-5, 5];
     return `<div class="title">人口の増減（2025→${shiireYear()}年）× 住宅地の地価（2021→2026年）</div>` +
+      '<div class="note" style="margin-top:2px">青に近いほど仕入れの候補、オレンジは注意、赤は慎重に。</div>' +
       '<div class="gap-grid">' + GAP_CLASSES.map((g, k) => `<span><i style="background:${g.c}"></i><b>${g.n}</b> ${g.d}${shiire ? `<em>${n[k]}</em>` : ''}</span>`).join('') + '</div>' +
-      `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。灰色は地価の地点がない町。` +
-      '赤い「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
-      '「仕入れ用に重ねる」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
+      `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。暗い灰色は地価の地点がない町。` +
+      'オレンジの「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
+      '「判断材料をまとめて表示」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
   }
   function cdbNote() {
     if (cdbFailed) return '<div class="note">建設業DBのデータを読み込めませんでした。時間をおいて開き直してください。</div>';
@@ -2260,6 +2336,7 @@
       const l = o.here(map.queryRenderedFeatures(e.point, { layers: [k + '-pt'] }).map((f) => f.properties), code);
       if (l) lines.push(...[].concat(l));
     }
+    if (state.infra.includes('geol')) { const r = geolAt(e.lngLat); lines.push(`<span id="geolLine" data-k="${r.key}">${geolText(r)}</span>`); }
     if (state.infra.includes('relief')) { const r = elevAt(e.lngLat); lines.push(`<span id="elevLine" data-k="${r.key}">${elevText(r)}</span>`); }
     return lines.length ? `<div class="here">${lines.map((l) => `<div class="d">${l}</div>`).join('')}</div>` : '';
   }
@@ -2708,6 +2785,7 @@
   map.on('mouseenter', 'dc-pt', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'dc-pt', () => { map.getCanvas().style.cursor = ''; });
   map.on('mousemove', (e) => {
+    if (devTip(e)) return;
     if (trTip(e)) return;
     if (infraTip(e)) return;
     if (lpTip(e)) return;
@@ -2750,9 +2828,345 @@
   });
   map.on('mouseout', hideTip);
 
+  // ---- 開発候補（scripts/build_kaihatsu.py）: 道の駅ごと（ホテル）・1kmメッシュごと（住宅・街）に材料の値を持ち、
+  //      材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均したものを点数にする。重みは画面で変えられる
+  const DEV_COLORS = [[5, '#1d4ed8', 'とても高い'], [20, '#3b82f6', '高い'], [50, '#93c5fd', 'ふつう'], [101, '#64748b', '低い']];  // 青いほど良い（サイト全体の色の決まり）
+  const DEV_FF = '#c084fc';  // フェアフィールド（道の駅）がすでにある道の駅の色
+  const fk = (v) => v.toLocaleString('ja-JP');
+  const DEV = {
+    hotel: {
+      name: 'ホテル（道の駅）', unit: '道の駅', zoom: 11,
+      factors: [
+        { k: 'sight', n: '観光の見どころ', w: 2, v: (o) => o.sight + 3 * o.ski,
+          d: (o) => `15km以内の名所・展望・博物館・砂浜など ${o.sight}件、30km以内のスキー場 ${o.ski}か所` },
+        { k: 'leis', n: '温泉・ゴルフ', w: 1, v: (o) => o.onsen + 0.5 * o.golf, d: (o) => `15km以内の温泉・源泉 ${o.onsen}か所、20km以内のゴルフ場 ${o.golf}か所` },
+        { k: 'gap', n: '宿の足りなさ', w: 2, v: (o) => (o.sight + 3 * o.ski + 2 * o.onsen + o.golf) / (o.hotel + 5),
+          d: (o) => `10km以内の宿（ホテル・旅館・民宿など） ${o.hotel}軒。見どころ・温泉・ゴルフの多さに比べて宿が少ないほど高い` },
+        { k: 'ic', n: '高速ICの近さ', w: 2, v: (o) => -o.ic, d: (o) => `一番近い高速道路のICまで ${o.ic}km（直線）` },
+        { k: 'gate', n: '空港・新幹線の近さ', w: 1, v: (o) => -o.gate, d: (o) => `一番近い空港か新幹線の駅まで ${o.gate}km（直線）` },
+        { k: 'pop', n: '周りの人口', w: 1, v: (o) => o.pop, d: (o) => `30km以内に ${fk(Math.round(o.pop * 1000))}人（2020年）。日帰り客や働き手の集めやすさ` },
+        { k: 'rural', n: '地方らしさ', w: 1, v: (o) => -o.pop10, d: (o) => `10km以内の人口 ${fk(Math.round(o.pop10 * 1000))}人（2020年）。少ないほど高い（街なかのホテルと競わない）` },
+      ],
+    },
+    town: {
+      name: '住宅・街', unit: '1kmメッシュ', zoom: 13,
+      factors: [
+        { k: 'g40', n: '人口の伸び', w: 3, v: (o) => o.g40, d: (o) => `2020→2040年の人口 ${o.g40 > 0 ? '+' : ''}${o.g40}%（将来推計）` },
+        { k: 'w40', n: '働き手の伸び', w: 1, v: (o) => o.w40, d: (o) => o.w40 == null ? '—' : `2025→2040年の15〜64歳 ${o.w40 > 0 ? '+' : ''}${o.w40}%（将来推計）` },
+        { k: 'st', n: '駅の近さ', w: 2, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'stv', n: '大きな駅', w: 1, v: (o) => o.stv[0], d: (o) => (o.stv[0] ? `3km以内で一番大きい駅：${o.stv[1]}駅 1日 ${fk(o.stv[0])}人` : '3km以内に乗降客数のわかる駅なし') },
+        { k: 'lpr', n: '地価の勢い', w: 1, v: (o) => o.lpr, d: (o) => (o.lpr == null ? '近くに地価の地点なし（真ん中の点）' : `近くの住宅地の地価 5年で ${o.lpr > 0 ? '+' : ''}${o.lpr}%（2021→2026年、中央値）`) },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+        { k: 'pop', n: '今の人の多さ', w: 0, v: (o) => o.pop, d: (o) => `2020年の人口 ${fk(o.pop)}人（このメッシュ）` },
+      ],
+    },
+    logi: {
+      name: '物流倉庫', file: 'ind', zoom: 12,
+      factors: [
+        { k: 'ic', n: '高速ICの近さ', w: 3, v: (o) => -o.ic, d: (o) => `一番近い高速道路のICまで ${o.ic}km（直線）` },
+        { k: 'logi', n: '重要物流道路の近さ', w: 2, v: (o) => -o.logi, d: (o) => `国が指定した重要物流道路（代替・補完路を含む）まで ${o.logi}km（直線）` },
+        { k: 'pop30', n: '周りの人口（届け先）', w: 2, v: (o) => o.pop30, d: (o) => `30km以内に ${fk(o.pop30 * 1000)}人（2020年）` },
+        { k: 'w10', n: '働き手の集めやすさ', w: 1, v: (o) => o.w10, d: (o) => `10km以内の15〜64歳 ${fk(Math.round(o.w10 * 1000))}人（2025年、推計）` },
+        { k: 'lp', n: '地価の安さ', w: 2, v: (o) => (o.lp == null ? null : -o.lp), d: (o) => (o.lp == null ? '近くに地価の地点なし（真ん中の点）' : `${o.lpk ? '5km以内の住宅地' : '15km以内の工業地'}の地価 ${fk(o.lp)}円/㎡（中央値）`) },
+        { k: 'port', n: '港・空港の近さ', w: 1, v: (o) => -o.port, d: (o) => `一番近い港か空港まで ${o.port}km（直線）` },
+      ],
+    },
+    dc: {
+      name: 'データセンター', file: 'ind', zoom: 12,
+      factors: [
+        { k: 'sub', n: '変電所の近さ', w: 3, v: (o) => -o.sub, d: (o) => `一番近い154kV以上の変電所まで ${o.sub}km（直線、${o.subv}kV）` },
+        { k: 'subv', n: '変電所の大きさ', w: 1, v: (o) => o.subv, d: (o) => `その変電所の電圧 ${o.subv}kV（高いほど大きな電力を受けやすい）` },
+        { k: 'pw', n: '近くの発電所', w: 1, v: (o) => o.pw, d: (o) => `30km以内の発電所の出力の合計 ${fk(o.pw)}MW（出力のわかるものだけ）` },
+        { k: 'metro', n: '東京・大阪への近さ', w: 2, v: (o) => -o.metro, d: (o) => `東京駅か大阪駅まで ${fk(o.metro)}km（直線）。通信の遅れ・保守の行きやすさ` },
+        { k: 'lp', n: '地価の安さ', w: 1, v: (o) => (o.lp == null ? null : -o.lp), d: (o) => (o.lp == null ? '近くに地価の地点なし（真ん中の点）' : `${o.lpk ? '5km以内の住宅地' : '15km以内の工業地'}の地価 ${fk(o.lp)}円/㎡（中央値）`) },
+        { k: 'temp', n: '涼しさ', w: 1, v: (o) => (o.temp == null ? null : -o.temp), d: (o) => (o.temp == null ? '—' : `年平均気温 ${o.temp}℃（平年値、冷やしやすさ）`) },
+        { k: 'dc', n: 'データセンターの集まり', w: 1, v: (o) => o.dc, d: (o) => `20km以内の既存・計画中のデータセンター ${o.dc}か所（回線・人材が集まりやすい）` },
+      ],
+    },
+    care: {
+      name: '高齢者施設', file: 'town', zoom: 13,
+      factors: [
+        { k: 'e75', n: '2040年の75歳以上', w: 2, v: (o) => o.e75, d: (o) => `このメッシュの75歳以上 ${fk(o.e75)}人（2040年、推計）` },
+        { k: 'e65', n: '高齢者の伸び', w: 2, v: (o) => o.e65, d: (o) => (o.e65 == null ? '—' : `65歳以上 2025→2040年 ${o.e65 > 0 ? '+' : ''}${o.e65}%（推計）`) },
+        { k: 'gapc', n: '施設の足りなさ', w: 2, v: (o) => -o.care / (o.e75 + 100), d: (o) => `3km以内の入所できる介護施設 ${o.care}か所。75歳以上の多さに比べて少ないほど高い` },
+        { k: 'hosp', n: '病院の近さ', w: 1, v: (o) => -o.hosp, d: (o) => `一番近い病院まで ${o.hosp}km（直線）` },
+        { k: 'shop', n: 'スーパーの近さ', w: 1, v: (o) => -o.shop, d: (o) => `一番近いスーパー・モールまで ${o.shop}km（直線、OSM）` },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+    retail: {
+      name: '商業施設', file: 'town', zoom: 13,
+      factors: [
+        { k: 'pop5', n: '商圏の人口', w: 2, v: (o) => o.pop5, d: (o) => `5km以内に ${fk(Math.round(o.pop5 * 1000))}人（2020年）` },
+        { k: 'g5', n: '商圏の人口の伸び', w: 2, v: (o) => o.g5, d: (o) => (o.g5 == null ? '—' : `5km以内の人口 2020→2040年 ${o.g5 > 0 ? '+' : ''}${o.g5}%（推計）`) },
+        { k: 'trf', n: '前の道の交通量', w: 2, v: (o) => o.trf, d: (o) => (o.trf ? `1km以内で一番多い道路の交通量 1日 ${fk(o.trf)}台（道路交通センサス 2021年度）` : '1km以内に交通量のわかる道路なし') },
+        { k: 'comp', n: '競合の少なさ', w: 2, v: (o) => -o.comp / (o.pop5 + 10), d: (o) => `2km以内のスーパー・モール・百貨店 ${o.comp}軒（OSM）。商圏の人口に比べて少ないほど高い` },
+        { k: 'st', n: '駅の近さ', w: 0, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'lpp', n: '地価の安さ', w: 1, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+    solo: {
+      name: '単身向け賃貸', file: 'town', zoom: 13,
+      factors: [
+        { k: 'y20', n: '20〜39歳の伸び', w: 2, v: (o) => o.y20, d: (o) => (o.y20 == null ? '—' : `20〜39歳 2025→2040年 ${o.y20 > 0 ? '+' : ''}${o.y20}%（推計）`) },
+        { k: 'y20n', n: '20〜39歳の多さ', w: 1, v: (o) => o.y20n, d: (o) => `このメッシュの20〜39歳 ${fk(o.y20n)}人（2025年、推計）` },
+        { k: 'st', n: '駅の近さ', w: 3, v: (o) => -o.st, d: (o) => `一番近い駅まで ${o.st}km（直線）` },
+        { k: 'stv', n: '大きな駅', w: 1, v: (o) => o.stv[0], d: (o) => (o.stv[0] ? `3km以内で一番大きい駅：${o.stv[1]}駅 1日 ${fk(o.stv[0])}人` : '3km以内に乗降客数のわかる駅なし') },
+        { k: 'univ', n: '大学・専門学校', w: 1, v: (o) => o.univ, d: (o) => `5km以内の大学・短大・専門学校（OSM の名前の数） ${o.univ}` },
+        { k: 'lpr', n: '地価の勢い', w: 1, v: (o) => o.lpr, d: (o) => (o.lpr == null ? '近くに地価の地点なし（真ん中の点）' : `近くの住宅地の地価 5年で ${o.lpr > 0 ? '+' : ''}${o.lpr}%（2021→2026年、中央値）`) },
+        { k: 'lpp', n: '地価の安さ', w: 0, v: (o) => (o.lpp == null ? null : -o.lpp), d: (o) => (o.lpp == null ? '—' : `近くの住宅地の地価 ${fk(o.lpp)}円/㎡（中央値）`) },
+      ],
+    },
+  };
+  const DEV_NOTE = {
+    logi: '高速ICから4km以内か154kV以上の変電所から3km以内で、2020年の人口が3,000人以下の1kmメッシュ（約5.4万）が対象です。重要物流道路・交通量は国土交通省の道路交通センサス（2021年度）と指定（2025年4月）、地価は地価公示・都道府県地価調査の工業地（なければ住宅地）、港・空港は国土地理院・国土数値情報、人口は将来推計人口メッシュ。土地のまとまった広さ、用途地域（工業系か）、浸水は入っていないので「災害も重ねる」や「用途地域」で確かめてください。',
+    dc: '対象は物流倉庫と同じ約5.4万の1kmメッシュです。変電所・発電所は OpenStreetMap の登録（154kV以上の変電所）で、空いている容量（系統に新しくつなげるか）はわかりません。気温は気象庁の平年値（市区町村）。地震の揺れやすさ、光ファイバーの経路、水は入っていません。',
+    care: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。高齢者の人数は国土数値情報の将来推計人口メッシュ、介護施設は国土数値情報（福祉施設 2023年、入所できる高齢者施設。和歌山・岩手・福岡と一部の市はデータなし）、病院は国土数値情報（医療機関 2020年）、スーパーは OpenStreetMap。介護保険の計画（施設の新設枠）や人手は入っていません。',
+    retail: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。交通量は道路交通センサス（2021年度）で調べた道路だけ、競合のお店は OpenStreetMap に登録されたスーパー・モール・百貨店だけです（コンビニ・ドラッグストアは入っていません）。',
+    solo: '2020年に1,000人以上が住む1kmメッシュ（約2.5万）が対象です。年齢別の人口は国土数値情報の将来推計人口メッシュ、駅・乗降客数は国土数値情報、大学・専門学校は OpenStreetMap、地価は地価公示・都道府県地価調査。家賃の相場や空室率は入っていません。',
+  };
+  state.dev = '';
+  state.dpref = '';
+  for (const [k, D] of Object.entries(DEV)) D.w = D.factors.map((f) => f.w);
+  {
+    const p = location.hash.replace(/^#/, '').split('/')[11];
+    const m = p && p.match(/^([a-z]+)(?:\.([0-3]+))?$/);
+    if (m && DEV[m[1]]) {
+      state.dev = m[1];
+      if (m[2] && m[2].length === DEV[m[1]].factors.length) DEV[m[1]].w = [...m[2]].map(Number);
+    }
+  }
+  // 同じファイルを使う種類（住宅・街／高齢者施設／商業施設／単身向け賃貸、物流倉庫／データセンター）は読み込みを1回にする
+  // フェアフィールド（道の駅）型ホテルの収益のざっくり試算: 部屋数 × 365日 × 稼働率 × 客室単価。
+  // 稼働率は点数（0〜100）に合わせて下限〜上限の間で決める（点数が高いほど需要が強いとみなす独自の仮定）
+  const REV = { rooms: 80, adr: 13000, lo: 50, hi: 80, gop: 35 };
+  const devRev = (o) => {
+    const occ = (REV.lo + (REV.hi - REV.lo) * o.s / 100) / 100, sales = REV.rooms * 365 * occ * REV.adr;
+    return { occ, sales, gop: sales * REV.gop / 100 };
+  };
+  const oku = (v) => (v / 1e8).toFixed(v >= 1e9 ? 1 : 2) + '億円';
+  const devData = {}, devFiles = {};
+  function devLoad(kind) {
+    if (devData[kind]) return;
+    const file = DEV[kind].file || kind;
+    if (!devFiles[file]) devFiles[file] = fetch(`data/dev_${file}.json?v=${DATA_V}`).then((r) => r.json()).then((j) => {
+      const items = j.d.map((r, i) => { const o = { i }; j.f.forEach((f, k) => { o[f] = r[k]; }); return o; });
+      if (file !== 'hotel') for (const o of items) {
+        // 1kmメッシュ（3次メッシュ）コードから四隅を出す
+        const m = o.m, lat = +m.slice(0, 2) / 1.5 + +m[4] / 12 + +m[6] / 120, lon = +m.slice(2, 4) + 100 + +m[5] / 8 + +m[7] / 80;
+        o.bb = [lon, lat, lon + 1 / 80, lat + 1 / 120];
+        o.x = lon + 1 / 160; o.y = lat + 1 / 240;
+      }
+      return items;
+    });
+    if (devFiles[file].pending) return;
+    devFiles[file].pending = true;
+    devFiles[file].then((items) => {
+      // 材料ごとの全国の中の順位（0〜100、同じ値は平均の順位）。値のないものは 50
+      for (const [k2, D2] of Object.entries(DEV)) if ((D2.file || k2) === file && !devData[k2]) devPct(k2, items);
+      devDirty = true;
+      ensureDev();
+    });
+  }
+  function devPct(kind, items) {
+    {
+      const D = DEV[kind];
+      D.pct = D.factors.map((f) => {
+        const vals = items.map(f.v), s = vals.filter((v) => v != null).sort((a, b) => a - b), n = s.length;
+        const lb = (v, up) => { let lo = 0, hi = n; while (lo < hi) { const md = (lo + hi) >> 1; if (up ? s[md] <= v : s[md] < v) lo = md + 1; else hi = md; } return lo; };
+        return vals.map((v) => (v == null ? 50 : n > 1 ? ((lb(v, false) + lb(v, true) - 1) / 2) / (n - 1) * 100 : 50));
+      });
+      devData[kind] = items;
+    }
+  }
+  let devDirty = true, devRanked = [];
+  function devScore() {
+    const kind = state.dev, D = DEV[kind], items = devData[kind];
+    const ws = D.w.reduce((a, b) => a + b, 0) || 1;
+    for (const o of items) {
+      let s = 0;
+      D.factors.forEach((f, k) => { s += D.w[k] * D.pct[k][o.i]; });
+      o.s = s / ws;
+    }
+    devRanked = items.slice().sort((a, b) => b.s - a.s);
+    devRanked.forEach((o, r) => { o.r = r + 1; o.q = 100 * r / items.length; });
+  }
+  const devColor = (q) => DEV_COLORS.find(([t]) => q < t)[1];
+  function devGeo() {
+    const kind = state.dev, items = devData[kind];
+    return { type: 'FeatureCollection', features: items.map((o) => ({ type: 'Feature', id: o.i,
+      properties: { i: o.i, q: o.q, r: o.r, ff: o.ff || 0, c: devColor(o.q), n: kind === 'hotel' ? o.n : '' },
+      geometry: kind === 'hotel' ? { type: 'Point', coordinates: [o.x, o.y] }
+        : { type: 'Polygon', coordinates: [[[o.bb[0], o.bb[1]], [o.bb[2], o.bb[1]], [o.bb[2], o.bb[3]], [o.bb[0], o.bb[3]], [o.bb[0], o.bb[1]]]] } })) };
+  }
+  let devShown = '';
+  function ensureDev() {
+    if (!ready) return;
+    const kind = state.dev;
+    const ids = ['dev-fill', 'dev-line', 'dev-pt', 'dev-ff', 'dev-rank'];
+    if (!kind) { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); devShown = ''; drawDevBox(); return; }
+    if (!devData[kind]) { devLoad(kind); drawDevBox(); return; }
+    if (devDirty || devShown !== kind) {
+      devScore();
+      const geo = devGeo();
+      if (!map.getSource('dev')) {
+        map.addSource('dev', { type: 'geojson', data: geo, attribution: '開発候補：独自の目安（国土数値情報・© OpenStreetMap contributors などをもとに作成）' });
+        map.addLayer({ id: 'dev-fill', type: 'fill', source: 'dev', filter: ['==', ['geometry-type'], 'Polygon'],
+          paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['<', ['get', 'q'], 50], 0.72, 0.12], 14, ['case', ['<', ['get', 'q'], 50], 0.38, 0.06]] } });
+        map.addLayer({ id: 'dev-line', type: 'line', source: 'dev', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['<', ['get', 'q'], 20]], minzoom: 9,
+          paint: { 'line-color': '#0b1220', 'line-width': 0.6 } });
+        map.addLayer({ id: 'dev-pt', type: 'circle', source: 'dev', filter: ['==', ['geometry-type'], 'Point'],
+          layout: { 'circle-sort-key': ['-', 100, ['get', 'q']] },
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['case', ['==', ['get', 'ff'], 1], 5, ['<', ['get', 'q'], 20], 4, 2.2], 10, ['case', ['==', ['get', 'ff'], 1], 11, ['<', ['get', 'q'], 20], 9, 5.5]],
+            'circle-color': ['case', ['==', ['get', 'ff'], 1], DEV_FF, ['get', 'c']], 'circle-stroke-color': ['case', ['==', ['get', 'ff'], 1], '#ffffff', '#0b1220'],
+            'circle-stroke-width': ['case', ['==', ['get', 'ff'], 1], 2.5, 0.8] } });
+        // フェアフィールドがすでにある道の駅には「開業済み」の札を付ける
+        map.addLayer({ id: 'dev-ff', type: 'symbol', source: 'dev', filter: ['==', ['get', 'ff'], 1], minzoom: 5.5,
+          layout: { 'text-field': ['step', ['zoom'], 'FF開業済み', 9, ['concat', 'フェアフィールド開業済み\n', ['get', 'n']]], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11,
+            'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-max-width': 20, 'text-allow-overlap': false },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': '#7e22ce', 'text-halo-width': 2 } });
+        map.addLayer({ id: 'dev-rank', type: 'symbol', source: 'dev', filter: ['all', ['<=', ['get', 'r'], 30], ['!=', ['get', 'ff'], 1]],
+          layout: { 'text-field': ['to-string', ['get', 'r']], 'text-font': ['NotoSansJP-Regular'], 'text-size': 11, 'text-allow-overlap': true },
+          paint: { 'text-color': '#0b1220', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
+      } else map.getSource('dev').setData(geo);
+      devDirty = false; devShown = kind;
+    }
+    for (const id of ids) { map.setLayoutProperty(id, 'visibility', 'visible'); map.moveLayer(id); }
+    drawDevBox();
+  }
+  const devIsInd = () => DEV[state.dev].file === 'ind';
+  const devName = (o) => (state.dev === 'hotel' ? o.n : devIsInd() ? (muniTable && muniTable[o.c] ? muniTable[o.c].name : '') + (state.dev === 'dc' ? `（変電所まで${o.sub}km）` : `（ICまで${o.ic}km）`)
+    : o.stv[1] ? `${o.stv[1]}駅の近く` : '大きな駅から3km以上');
+  function devPlace(o) {
+    if (o.pl) return o.pl;
+    const m = muniTable && muniTable[o.c];
+    return m ? `${m.pref} ${m.name}` : '';
+  }
+  function devPrefs() {
+    const kind = state.dev, s = new Set();
+    if (muniTable && devData[kind]) for (const o of devData[kind]) { const m = muniTable[o.c]; if (m) s.add(m.pref); }
+    return [...s];
+  }
+  let devBoxKey = '';
+  function drawDevBox() {
+    const box = $('devBox'), kind = state.dev;
+    for (const b of $('devChips').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === kind));
+    box.hidden = !kind;
+    if (!kind) { box.innerHTML = ''; devBoxKey = ''; return; }
+    const D = DEV[kind];
+    if (!devData[kind]) { box.innerHTML = '<div class="hint">読み込み中…</div>'; devBoxKey = ''; return; }
+    // スライダーを動かしている途中に作り直すとつまみが外れるので、重みの部分は種類が変わったときだけ作る
+    if (devBoxKey !== kind) {
+      devBoxKey = kind;
+      const n = devData[kind].length, unit = kind === 'hotel' ? '駅' : 'マス';
+      let lo = 1;
+      const rows = DEV_COLORS.map(([t, c, lab]) => {
+        const hi = Math.min(n, Math.round(n * t / 100));
+        const r = `<span class="k"><i style="background:${c}"></i><b>${lab}</b>　${lo.toLocaleString('ja-JP')}〜${hi.toLocaleString('ja-JP')}位${t <= 100 ? `（上位${t}%まで）` : ''}</span>`;
+        lo = hi + 1;
+        return r;
+      });
+      box.innerHTML = `<div class="dev-legend"><div class="dev-lh">色は、点数で全国${n.toLocaleString('ja-JP')}${unit}を並べたときの順位です</div>` + rows.join('') +
+        (kind === 'hotel' ? `<span class="k dev-ffk"><i style="background:${DEV_FF};box-shadow:0 0 0 2px #fff"></i><b>フェアフィールド・バイ・マリオットがすでにある道の駅</b>（${devData[kind].filter((o) => o.ff).length}駅、紫の大きい点と「開業済み」の札。一覧からは外しています）</span>` : '') +
+        `<div class="dev-lh">点数（0〜100）は、下の材料それぞれで全国の中で何番目か（一番よい所が100、一番悪い所が0）を出し、右の重みで平均したものです。100に近いほど、選んだ条件がそろっています。</div></div>` +
+        '<div class="dev-w">' + D.factors.map((f, k) =>
+        `<label title="0にするとこの材料を使いません"><span>${f.n}</span><input type="range" min="0" max="3" step="1" value="${D.w[k]}" data-k="${k}"><b>${D.w[k]}</b></label>`).join('') + '</div>' +
+        `<div class="dev-ctl"><select id="devPref" aria-label="都道府県でしぼる"><option value="">全国</option>${devPrefs().map((p) => `<option${p === state.dpref ? ' selected' : ''}>${p}</option>`).join('')}</select>` +
+        '<button type="button" id="devReset">重みを戻す</button><button type="button" id="devHz" title="洪水・土砂災害のハザードを重ねます">災害も重ねる</button></div>' +
+        (kind === 'hotel' ? '<details class="dev-rev"><summary>収益のざっくり試算（フェアフィールド型）</summary>' +
+          `<div class="dev-rev-in"><label>部屋数<input type="number" data-r="rooms" min="10" max="300" step="5" value="${REV.rooms}">室</label>` +
+          `<label>客室単価<input type="number" data-r="adr" min="3000" max="60000" step="500" value="${REV.adr}">円</label>` +
+          `<label>稼働率<input type="number" data-r="lo" min="10" max="100" step="5" value="${REV.lo}">〜<input type="number" data-r="hi" min="10" max="100" step="5" value="${REV.hi}">%</label>` +
+          `<label>営業利益率<input type="number" data-r="gop" min="0" max="80" step="5" value="${REV.gop}">%</label></div>` +
+          '<div class="hint dev-note">年間の売上 ＝ 部屋数 × 365日 × 稼働率 × 客室単価（素泊まり1室1泊）。稼働率は点数0点で下限、100点で上限になるようにした独自の仮定です。初めの値は、道の駅プロジェクトの平均（29軒2,336室＝約80室）と、開業時に報じられた料金（1室1泊1万〜1万5千円）から。飲食や駐車場の収入、建設費・土地代・税は入っていません。一覧の右の数字と、点にマウスを乗せたときに出ます。</div></details>' : '') +
+        '<ol class="dev-list" id="devList"></ol>' +
+        `<div class="hint dev-note">${DEV_NOTE[kind] ? DEV_NOTE[kind] + '上位50%だけを濃く塗っています。材料ごとの順位を重みをつけて平均した独自の目安で、投資の判断を保証するものではありません。' : kind === 'hotel'
+          ? '全国の道の駅（国土交通省に登録された1,234駅）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。宿・名所・温泉は OpenStreetMap の登録の数なので、載っていないものは数えていません。土地の空き、用途地域、自治体の意向、実際の宿泊需要（宿泊統計）は入っていません。'
+          : '2020年に1,000人以上が住む1kmメッシュ（約2.5万）を、材料ごとに全国の中の順位（0〜100）にして、重みをつけて平均した独自の目安です。人口は国土数値情報の将来推計人口メッシュ、駅は国土数値情報、地価は地価公示・都道府県地価調査（住宅地、3km以内の地点の中央値）。上位50%だけを濃く塗っています。災害・用途地域・空き地の有無は入っていないので「災害も重ねる」や「土地」の重ねで確かめてください。'}</div>`;
+    }
+    // 住宅・街は隣どうしのメッシュが並ぶので、同じ駅・同じ市区町村の2つ目からは一覧に出さない
+    const list = [], used = new Set();
+    for (const o of devRanked) {
+      if (state.dpref && !(muniTable && muniTable[o.c] && muniTable[o.c].pref === state.dpref)) continue;
+      if (o.ff) continue;  // すでにフェアフィールドがある道の駅は「次の候補」ではないので一覧から外す
+      const key = kind === 'hotel' ? o.i : DEV[kind].file === 'ind' ? o.c : o.c + devName(o);
+      if (used.has(key)) continue;
+      used.add(key); list.push(o);
+      if (list.length >= 20) break;
+    }
+    $('devList').innerHTML = list.map((o) => `<li><button type="button" data-i="${o.i}"><em style="background:${devColor(o.q)};color:${o.q < 20 ? '#fff' : '#0b1220'}">${o.r.toLocaleString('ja-JP')}</em>` +
+      `<span>${devName(o)}<small>${devPlace(o)}${kind === 'hotel' ? `・売上 約${oku(devRev(o).sales)}/年` : ''}</small></span><b>${o.s.toFixed(0)}</b></button></li>`).join('');
+  }
+  function devTipHtml(o) {
+    const D = DEV[state.dev];
+    return `<div class="n">${state.dev === 'hotel' ? o.n : `${devName(o)}（1kmメッシュ ${o.m}）`}</div><div class="d">${devPlace(o)}</div>` +
+      `<div class="d">${D.name}の候補としての点数（0〜100、独自の目安）</div>` +
+      `<div class="v">${o.s.toFixed(0)}点 <span class="sm">全国 ${o.r.toLocaleString('ja-JP')}位 / ${devData[state.dev].length.toLocaleString('ja-JP')}（${DEV_COLORS.find(([t]) => o.q < t)[2]}）</span></div>` +
+      (o.ff ? `<div class="dev-ffb">フェアフィールド・バイ・マリオットがすでにあります（開業済み）</div>` : '') +
+      (state.dev === 'hotel' ? (() => { const r = devRev(o); return `<div class="d dev-revt">ホテルを建てたら（${REV.rooms}室・単価${fk(REV.adr)}円・稼働率${Math.round(r.occ * 100)}%の仮定）：売上 約${oku(r.sales)}/年、営業利益 約${oku(r.gop)}/年（ざっくり試算）</div>`; })() : '') +
+      '<div class="dev-bars">' + D.factors.map((f, k) => `<div class="${D.w[k] ? '' : 'off'}"><span>${f.n}${D.w[k] ? ` ×${D.w[k]}` : ''}</span><i><s style="width:${D.pct[k][o.i].toFixed(0)}%"></s></i><b>${D.pct[k][o.i].toFixed(0)}</b></div><div class="d">${f.d(o)}</div>`).join('') + '</div>';
+  }
+  function devTip(e) {
+    if (!state.dev || !map.getLayer('dev-pt') || !devData[state.dev]) return false;
+    const f = map.queryRenderedFeatures(e.point, { layers: ['dev-pt', 'dev-fill'] })[0];
+    if (!f) return false;
+    const o = devData[state.dev][f.properties.i];
+    if (!o || o.s == null) return false;
+    showTip(e, devTipHtml(o));
+    return true;
+  }
+  $('devChips').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    state.dev = state.dev === b.dataset.v ? '' : b.dataset.v;
+    state.dpref = '';
+    devBoxKey = '';
+    ensureDev(); writeHash();
+  });
+  $('devBox').addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.dataset.r) {
+      const v = +t.value;
+      if (Number.isFinite(v) && v >= 0) { REV[t.dataset.r] = v; drawDevBox(); }
+      return;
+    }
+    if (t.type === 'range') {
+      DEV[state.dev].w[+t.dataset.k] = +t.value;
+      t.nextElementSibling.textContent = t.value;
+      devDirty = true; ensureDev(); writeHash();
+    }
+  });
+  $('devBox').addEventListener('change', (ev) => {
+    if (ev.target.id === 'devPref') {
+      state.dpref = ev.target.value;
+      drawDevBox();
+      const its = devData[state.dev].filter((o) => muniTable[o.c] && muniTable[o.c].pref === state.dpref);
+      if (its.length) {
+        const xs = its.map((o) => o.x), ys = its.map((o) => o.y);
+        map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 40, maxZoom: 10 });
+      }
+    }
+  });
+  $('devBox').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.id === 'devReset') {
+      const D = DEV[state.dev];
+      D.w = D.factors.map((f) => f.w);
+      devBoxKey = ''; devDirty = true; ensureDev(); writeHash();
+    } else if (b.id === 'devHz') {
+      for (const id of ['flood', 'dosha']) if (!state.hazards.includes(id)) state.hazards = [...state.hazards, id];
+      setYear(state.year);
+    } else if (b.dataset.i != null) {
+      const o = devData[state.dev][+b.dataset.i];
+      map.flyTo({ center: [o.x, o.y], zoom: Math.max(map.getZoom(), DEV[state.dev].zoom) });
+    }
+  });
+
   function writeHash() {
     const c = map.getCenter();
     const extra = [state.hazards.join(',') || '-', state.transport.join(',') || '-', (state.bldg ? 'b' : '') + (state.age ? 'a' : '') + (state.labels ? 'l' : '') + (state.chome ? '' : 'k') + (state.lp ? 'p' + ({ r: 'q', r5: 'v', r10: 'Q' }[state.lpc] || '') : '') || '-', state.infra.join(',') || '-'];
+    if (state.dev) extra.push(state.dev + '.' + DEV[state.dev].w.join(''));
     while (extra.length && extra[extra.length - 1] === '-') extra.pop();
     const mt = isBuild() ? `build.${state.cuse}.${state.cmode}` : isClim() ? `clim.${state.cvar}.${state.cscen}` : state.metric;
     const h = `#${state.year}/${state.unit}/${mt}/${state.base}/${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}` +
