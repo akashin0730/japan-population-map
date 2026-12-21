@@ -218,7 +218,7 @@ body.og #ogcard { display: block; position: absolute; left: 0; top: 0; bottom: 0
 .dev-bars > div.off { opacity: 0.45; }
 .dev-bars span { flex: 0 0 9.5em; }
 .dev-bars i { flex: 1; height: 6px; background: rgba(148, 163, 184, 0.25); border-radius: 3px; overflow: hidden; min-width: 50px; }
-.dev-bars s { display: block; height: 100%; background: #f97316; text-decoration: none; }
+.dev-bars s { display: block; height: 100%; background: #3b82f6; text-decoration: none; }
 .dev-bars b { width: 2em; text-align: right; }
 .dev-bars .d { margin: 0 0 3px; font-size: 10px; }
 #tip .v .sm { font-size: 11px; font-weight: 400; color: var(--muted); }
