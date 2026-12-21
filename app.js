@@ -53,6 +53,10 @@
   // インターチェンジ: 位置と名前は国土数値情報 N06 の接合部（現在のIC・スマートICのみ）、乗れる向きは OpenStreetMap の道路のつながりから判定（scripts/build_ic.py）
   const IC_ATTR = 'インターチェンジの乗れる向き・国土数値情報に無い高速道路の区間：© OpenStreetMap contributors';
   const DATA_V = 54;
+  // ---- 建設業DB（akashin0730/construction-db）: 毎日の更新でそちらの GitHub Pages に書き出した地図用ファイルを直接読む（construction-db の scripts/map_export.py）
+  const CDB = 'https://akashin0730.github.io/construction-db/map/';
+  const CDB_KEYS = ['cdb_k', 'cdb_kn', 'cdb_x', 'cdb_xr'];
+  const CDB_SITE = '<a href="https://akashin0730.github.io/construction-db/" target="_blank" rel="noopener">建設業DB</a>';
   const KIDS_KEYS = ['kids', 'k_hoiku', 'k_near', 'k_iryo', 'k_mig', 'k_tfr'];
   const SHIIRE_KEYS = ['gap', 'hh', 'lpr'];  // 土地仕入れの目安（scripts/build_shiire.py）
   // ---- 建築着工（国土交通省「建築着工統計調査」第7表-2 市区町村別・用途別の着工床面積、scripts/build_construction.py）
@@ -896,7 +900,7 @@
           continue;
         }
         if (o.vec) map.addSource(k, { type: 'vector', url: tiles(o.vec), ...(o.attr ? { attribution: o.attr } : {}) });
-        else map.addSource(k, { type: 'geojson', data: `data/${o.src}.geojson?v=${DATA_V}`, ...(o.attr ? { attribution: o.attr } : {}) });
+        else map.addSource(k, { type: 'geojson', data: o.url || `data/${o.src}.geojson?v=${DATA_V}`, ...(o.attr ? { attribution: o.attr } : {}) });
         const sl = o.vec ? { 'source-layer': o.layer } : {};
         if (o.outline) map.addLayer({ id: k + '-ol', type: 'line', source: k, ...sl, minzoom: o.minzoom || 0,
           paint: { 'line-color': o.outline, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 14, 1.8], 'line-opacity': 0.9 } }, 'muni-hover');
@@ -1049,7 +1053,7 @@
     const y = +p[0], b = +p[3];
     if (YEARS.includes(y)) state.year = y;
     if (['muni', 'mesh'].includes(p[1])) state.unit = p[1];
-    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'crime', 'blank', ...KIDS_KEYS, ...SHIIRE_KEYS].includes(p[2])) state.metric = p[2];
+    if (['density', 'change', 'aging', 'fiscal', 'risk', 'oldhouse', 'vacant', 'shometsu', 'work', 'solo', 'foreign', 'migr', 'er', 'sm', 'crime', 'blank', ...KIDS_KEYS, ...SHIIRE_KEYS, ...CDB_KEYS].includes(p[2])) state.metric = p[2];
     if (p[2] && p[2].startsWith('clim')) {
       const [, v, sc] = p[2].split('.');
       state.metric = 'clim';
@@ -1229,6 +1233,30 @@
       colors: ['#7f1d1d', '#dc2626', '#fb923c', '#fde68a', '#e5e7eb', '#93c5fd', '#3b82f6', '#1e3a8a'],
       fmt: (v) => (v > 0 ? '+' : '') + v + '‰',
     },
+    cdb_k: {
+      title: '建設業の許可のある会社（人口千人あたり）',
+      stops: [0, 2, 2.5, 3, 3.5, 4, 5, 6.5],
+      colors: ['#1e1b4b', '#312e81', '#4338ca', '#6366f1', '#a5b4fc', '#fde68a', '#f59e0b', '#ea580c'],
+      fmt: (v) => v + '社',
+    },
+    cdb_kn: {
+      title: '建設業の許可のある会社の数',
+      stops: [0, 10, 25, 50, 100, 250, 500, 1000],
+      colors: ['#1e1b4b', '#312e81', '#4338ca', '#6366f1', '#a5b4fc', '#fde68a', '#f59e0b', '#ea580c'],
+      fmt: (v) => v.toLocaleString('ja-JP') + '社',
+    },
+    cdb_x: {
+      title: '建設会社の廃業・解散（直近12か月の件数、合併を除く）',
+      stops: [0, 1, 3, 5, 10, 20, 40],
+      colors: ['#1e3a8a', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d'],
+      fmt: (v) => v + '件',
+    },
+    cdb_xr: {
+      title: '建設会社の廃業率（直近12か月の廃業・解散 ÷ 会社の数）',
+      stops: [0, 0.5, 1, 1.5, 2, 3, 4, 6],
+      colors: ['#1e3a8a', '#93c5fd', '#e5e7eb', '#fde68a', '#f59e0b', '#ea580c', '#b91c1c', '#7f1d1d'],
+      fmt: (v) => v + '%',
+    },
     crime: {
       title: '街頭犯罪（ひったくり・車上ねらい・自転車盗など）人口千人あたり・1年間',
       stops: [0, 0.3, 0.6, 1, 1.5, 2.5, 4, 7],
@@ -1341,6 +1369,7 @@
   const statMatch = {};
   fetch(`data/muni_stats.json?v=${DATA_V}`).then((r) => r.json()).then((d) => {
     stats = d;
+    setTimeout(mergeCdb);
     for (const k of Object.keys(d)) {
       const e = ['match', ['get', 'code']];
       for (const [c, v] of Object.entries(d[k].muni)) e.push(c, v.v);
@@ -1349,7 +1378,43 @@
     }
     render();
   });
-  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', 'sm', 'crime', ...KIDS_KEYS];
+  const STAT_KEYS = ['vacant', 'foreign', 'migr', 'er', 'sm', 'crime', ...KIDS_KEYS, ...CDB_KEYS];
+  // ---- 建設会社の数と廃業（建設業DB の map/muni.json）: 選んだときにはじめて読み、ほかの暮らしの指標と同じ形（stats[k]）にしてそろえる
+  const isCdb = () => CDB_KEYS.includes(state.metric);
+  let cdbRaw = null, cdbLoading = false, cdbFailed = false;
+  function loadCdb() {
+    if (cdbRaw || cdbLoading) return;
+    cdbLoading = true;
+    fetch(CDB + 'muni.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => { cdbRaw = d; mergeCdb(); })
+      .catch(() => { cdbFailed = true; cdbLoading = false; drawLegend(); });
+  }
+  const CDB_VAL = {
+    cdb_k: (o) => (o.pop ? Math.round(o.k / o.pop * 10000) / 10 : null),
+    cdb_kn: (o) => o.k,
+    cdb_x: (o) => o.x,
+    cdb_xr: (o) => (o.a + o.x ? Math.round(o.x / (o.a + o.x) * 1000) / 10 : null),
+  };
+  function mergeCdb() {
+    if (!cdbRaw || !stats || stats.cdb_k) return;
+    // 都道府県（コードの先頭2桁）と全国の合計
+    const sum = (a, o) => { for (const f of ['a', 'k', 't', 'x', 'xa', 'pop']) a[f] = (a[f] || 0) + (o[f] || 0); return a; };
+    const pref = {}, nation = {};
+    for (const [c, o] of Object.entries(cdbRaw.muni)) { sum(pref[c.slice(0, 2)] ||= {}, o); sum(nation, o); }
+    for (const k of CDB_KEYS) {
+      const muni = {}, e = ['match', ['get', 'code']];
+      for (const [c, o] of Object.entries(cdbRaw.muni)) {
+        const v = CDB_VAL[k](o);
+        if (v == null) continue;
+        muni[c] = { ...o, v };
+        e.push(c, v);
+      }
+      e.push(-9999);
+      stats[k] = { muni, prefSum: pref, nationSum: nation };
+      statMatch[k] = e;
+    }
+    render();
+  }
   // ---- 街頭犯罪（窃盗7手口）: 町丁目ごとの件数（scripts/build_crime.py）。「犯罪」を選んだときだけ読む
   const CRIME_KINDS = ['ひったくり', '車上ねらい', '部品ねらい', '自販機ねらい', '自動車盗', 'オートバイ盗', '自転車盗'];
   let crimeChome = null, crimeChomeLoading = false;
@@ -1709,6 +1774,7 @@
   function render() {
     if (!ready) return;
     if (state.metric === 'crime') loadCrimeChome();
+    if (isCdb()) loadCdb();
     const isMesh = showMesh();
     map.setPaintProperty('muni-fill', 'fill-color', colorExpr('muni'));
     // ハザード表示中は人口の色を薄くして、ハザードの色を読みやすくする
@@ -1877,6 +1943,8 @@
     baseSel.value = state.base;
     $('baseRow').hidden = state.metric !== 'change';
     $('kidsRow').hidden = !isKids();
+    $('cdbRow').hidden = !isCdb();
+    for (const b of $('cdbSub').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('shiireRow').hidden = !isShiire();
     for (const b of $('shiireSub').querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(b.dataset.v === state.metric));
     $('shiirePreset').textContent = presetOn() ? 'まとめて表示をやめる' : '判断材料をまとめて表示';
@@ -1933,7 +2001,7 @@
       kind.classList.toggle('future', state.year >= 2030);
     }
     for (const g of ['unit', 'metric']) {
-      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids()) || (g === 'metric' && b.dataset.v === 'gap' && isShiire())));
+      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[g] || (g === 'metric' && b.dataset.v === 'kids' && isKids()) || (g === 'metric' && b.dataset.v === 'gap' && isShiire()) || (g === 'metric' && b.dataset.v === 'cdb_k' && isCdb())));
     }
     for (const b of $('hazards').querySelectorAll('button')) b.setAttribute('aria-pressed', String(state.hazards.includes(b.dataset.v)));
     for (const b of $('transport').querySelectorAll('button:not([data-pts])')) b.setAttribute('aria-pressed', String(state.transport.includes(b.dataset.v)));
@@ -1990,6 +2058,14 @@
   }
 
   $('kidsSub').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    state.metric = b.dataset.v;
+    setYear(state.year);
+    hideTip();
+  });
+
+  $('cdbSub').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
     state.metric = b.dataset.v;
@@ -2058,6 +2134,7 @@
         '国土数値情報の将来推計人口メッシュ（社人研の推計がもと）を市区町村ごとに合計したもので、働いているかどうかではなく年齢で数えています。割合はマウスを乗せると出ます。</div>' : '') +
       (state.metric === 'foreign' ? `<div class="note">2026年1月1日時点の住民基本台帳。全国 ${stats ? stats.foreign.nation : ''}%。</div>` : '') +
       (state.metric === 'crime' ? crimeNote() : '') +
+      (isCdb() ? cdbNote() : '') +
       (state.metric === 'sm' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近いスーパー・ショッピングモール（OpenStreetMap に登録されたもの、2026年11月時点）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。OpenStreetMap に載っていないお店は数えていないので、実際より遠く出ることがあります。お店の場所は「暮らし」の「お店」で見られます。</div>' : '') +
       (state.metric === 'er' ? '<div class="note">住んでいる場所（1kmメッシュ、2020年の人口）から一番近い救急告示病院（2020年）までの直線距離を、人口で平均したもの。道のりや所要時間ではありません。離島は海をまたいだ直線距離です。</div>' : '') +
       (state.metric === 'kids' ? '<div class="note">独自試算の目安で、国や自治体の公式の評価ではありません。保育（入れなかった子の割合・定員）、近さ（小学校・小児科）、医療費助成、選ばれているか（子どもの増減・出生率）の4つを、全国の順位（医療費は対象年齢などの点数）で0〜100点にして平均しました。マウスを乗せると内訳が出ます。家賃・治安・教育の質などは入っていません。</div>' : '') +
@@ -2088,6 +2165,14 @@
       `<div class="note">地価↑は5年で+${th[1]}%以上、↓は${th[0]}%未満、→はその間（住宅地の地点の中央値）。人口は将来推計人口。暗い灰色は地価の地点がない町。` +
       'オレンジの「ズレ」の町は、人口が減る見通しなのに地価が上がっている町で、工場の進出・観光・別荘・都心への通勤など、人口以外の理由で土地が買われていることが多い所です。' +
       '「判断材料をまとめて表示」を押すと、地価の点・居住誘導区域・再開発・開発計画（建設業DB）・洪水・土砂災害もまとめて重ねます。目安であり、投資の判断を保証するものではありません。</div>';
+  }
+  function cdbNote() {
+    if (cdbFailed) return '<div class="note">建設業DBのデータを読み込めませんでした。時間をおいて開き直してください。</div>';
+    const ns = stats && stats.cdb_k && stats.cdb_k.nationSum, n = (x) => Math.round(x).toLocaleString('ja-JP');
+    const tot = ns ? `全国 許可のある会社 ${n(ns.k)}社・直近12か月の廃業・解散 ${n(ns.x)}件。` : '読み込み中…';
+    return `<div class="note">${tot}${CDB_SITE}が毎日集めているデータから。会社の数は国税庁の法人番号（存続している法人）と国土交通省の建設業許可を名寄せしたもので、本店の所在地で数えています（支店・営業所は数えていません）。` +
+      '個人事業主（一人親方）は含みません。廃業・解散は法人番号の閉鎖（清算結了・休眠会社の整理）で、合併で消えた会社は数えていません。2025年は休眠会社の一斉整理で多くなっています。' +
+      '「建設関連の会社」には社名から建設業と推定した会社も含みます。マウスを乗せると内訳が出ます。</div>';
   }
   function crimeNote() {
     const ys = stats && stats.crime ? Object.values(stats.crime.years) : [];
@@ -2346,7 +2431,22 @@
       return { main: v < 0 ? `${-v}%増（${y}年）` : `${v}%減（${y}年）`, lines };
     }
     if (isStat()) {
-      const k = state.metric, o = stats && stats[k].muni[p.code];
+      const k = state.metric, o = stats && stats[k] && stats[k].muni[p.code];
+      if (isCdb() && !(stats && stats[k])) return { main: cdbFailed ? '建設業DBのデータを読み込めませんでした' : '読み込み中…', lines: [] };
+      if (isCdb()) {
+        if (!o) return { main: 'データなし', lines: [] };
+        const n = (x) => Math.round(x).toLocaleString('ja-JP'), ps = stats[k].prefSum[p.code.slice(0, 2)], ns = stats[k].nationSum;
+        const per = (q) => (q.pop ? (q.k / q.pop * 1000).toFixed(1) : '—'), rate = (q) => (q.a + q.x ? (q.x / (q.a + q.x) * 100).toFixed(1) : '—');
+        const lines = [`建設業の許可のある会社 ${n(o.k)}社（うち特定建設業 ${n(o.t)}社）`, `建設関連の会社（社名からの推定を含む） ${n(o.a)}社`,
+          `廃業・解散 直近12か月 ${n(o.x)}件（うち許可のあった会社 ${n(o.xa)}件）`,
+          `年ごとの廃業・解散 ${cdbRaw.years.map((y, i) => `${String(y).slice(2)}年 ${n(o.y[i])}`).join('・')}`];
+        if (o.w) lines.push('区割りが変わった政令市のため、一部は市全体の数を人口で区に割り振った目安');
+        if (k === 'cdb_k' || k === 'cdb_kn') lines.push(`人口千人あたり ${p.pref} ${per(ps)}社／全国 ${per(ns)}社`);
+        else lines.push(`廃業率 ${p.pref} ${rate(ps)}%／全国 ${rate(ns)}%`);
+        lines.push('出典：建設業DB（法人番号・建設業許可などから）');
+        const main = { cdb_k: `人口千人あたり ${o.v}社`, cdb_kn: `許可のある会社 ${n(o.v)}社`, cdb_x: `廃業・解散 ${n(o.v)}件（12か月）`, cdb_xr: `廃業率 ${o.v}%` }[k];
+        return { main, lines };
+      }
       if (!o) return { main: 'データなし', lines: k === 'vacant' ? ['人口1万5千人未満の町村は調査の対象外'] : k === 'crime' ? ['この都道府県の警察のデータはまだ取り込んでいません'] : [] };
       const lines = [];
       if (o.w) lines.push('区割りが変わったため市全体の値');
@@ -2713,7 +2813,7 @@
       d.lines = d.lines.concat(df ? [`人口集中地区（DID）の中：${df.properties.n}のDID 人口 ${df.properties.p.toLocaleString('ja-JP')}人・${df.properties.d.toLocaleString('ja-JP')}人/km²（2020年）`] : ['人口集中地区（DID）の外']);
     }
     const vals = YEARS.map((y) => p['p' + y] || 0);
-    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isShiire() ? { gap: `人口（2025→${shiireYear()}年・推計）× 地価（2021→2026年）`, hh: `世帯数 2025→${shiireYear()}年（独自試算）`, lpr: '地価公示・都道府県地価調査（2021→2026年）' }[state.metric] : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', crime: '街頭犯罪（窃盗7手口）・都道府県警察の犯罪オープンデータ', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）' }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
+    const when = isBlank() ? '' : isClim() ? `${CLIM_VARS[state.cvar].full}・${climYearLabel(climYear())}${climYear() ? `（${CLIM_SCEN[state.cscen]}・独自試算）` : ''}` : isShiire() ? { gap: `人口（2025→${shiireYear()}年・推計）× 地価（2021→2026年）`, hh: `世帯数 2025→${shiireYear()}年（独自試算）`, lpr: '地価公示・都道府県地価調査（2021→2026年）' }[state.metric] : isSolo() ? `ひとり暮らしの高齢者 ${soloYear()}年${soloYear() > 2020 ? '（独自試算）' : '（国勢調査）'}` : isWork() ? `働き手（15〜64歳） 2025→${Math.max(state.year, 2030)}年（推計）` : isSho() ? `若い女性の減り方 2020→${Math.max(state.year, 2030)}年（独自試算）` : isBuild() ? `建築着工統計・${buildUse().name}` : isStat() ? { sm: 'スーパー・モールまで（OpenStreetMap 2026年11月）', crime: '街頭犯罪（窃盗7手口）・都道府県警察の犯罪オープンデータ', er: '救急告示病院まで（2020年）', kids: '子育てしやすさ（独自試算）', k_hoiku: '保育の申込と待機（2026年4月1日）', k_near: '小学校・小児科まで', k_iryo: '子どもの医療費助成（2025年4月1日）', k_mig: '住民基本台帳（2021→2026年）', k_tfr: '合計特殊出生率（2018〜2022年）', vacant: vacEst() ? `空き家率 ${Math.min(state.year, 2050)}年（独自試算）` : '住宅・土地統計調査（2023年10月）', foreign: '住民基本台帳（2026年1月1日）', migr: '住民基本台帳（2025年の転入・転出）', ...Object.fromEntries(CDB_KEYS.map((x) => [x, `建設業DB（${cdbRaw ? cdbRaw.since.replace(/-/g, '/') + '〜の12か月・' : ''}毎日更新）`])) }[state.metric] : isRisk() ? `${RISK_NAME}（${risk ? risk.years[riskIdx()] : state.year}年${state.year >= 2030 ? '・独自試算' : ''}）` : isOld() ? '住宅の建築時期（2023年）' : isFiscal() ? (fiscal ? (fiscalEstIdx() >= 0 ? `${state.year}年（独自試算）` : fyLabel(fiscal.latest)) : '') : `${state.year}年${state.year >= FUTURE_FROM ? '（推計）' : ''}`;
     const ch = chomeAt(e.point, fm);
     tip.innerHTML = `<div class="n">${title}</div>` + (ch ? `<div class="ch">${ch}</div>` : '') + `<div class="d">${when}</div>` +
       `<div class="v">${d.main}</div>` + d.lines.map((l) => `<div class="d">${l}</div>`).join('') +
