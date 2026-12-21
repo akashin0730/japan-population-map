@@ -8,11 +8,13 @@
   <L01 geojson> <L02 geojson>  国土数値情報 地価公示 L01-26・都道府県地価調査 L02-26（CC BY 4.0）
   data/ の michinoeki・golf・ic・station・passengers・infra（空港）・marriott・muni
 usage: python3 scripts/build_kaihatsu.py osm_tour.jsonl <meshフォルダ> L01-26.geojson L02-26.geojson [道の駅 geojson（省略時 data/michinoeki.geojson）]
+       python3 scripts/build_kaihatsu.py onsen   … data/dev_hotel.json の onsen・on42 だけを data/gensen.geojson から作り直す
 
 dev_hotel.json: {"f": [列名], "d": [[名前, 経度, 緯度, 市区町村コード, 値...], ...]}
   sight  15km 以内の観光の見どころ（OSM の名所・展望・テーマパーク・博物館・動物園・水族館＋砂浜）の数
   ski    30km 以内のスキー場の数
-  onsen  15km 以内の温泉・源泉の数（OSM。街の銭湯は除く）
+  onsen  15km 以内の温泉の源泉（25℃以上）の数（data/gensen.geojson = 産総研「日本温泉・鉱泉分布図及び一覧（第2版）」、政府標準利用規約2.0）
+  on42   そのうち 42℃以上（高温泉）の数
   golf   20km 以内のゴルフ場の数（data/golf.geojson）
   hotel  10km 以内の宿（ホテル・旅館・民宿・ゲストハウスなど、OSM）の数
   ic     一番近い高速道路の IC までの直線距離（km）
@@ -148,9 +150,31 @@ def road_points(path='tiles/roads.pmtiles', z=11):
     return trf, logi
 
 
+def onsen_counts(q, km=15):
+    """温泉の源泉（産総研 GT-2、data/gensen.geojson）のうち 25℃以上の数と、42℃以上の数。温度不明・冷鉱泉は数えない"""
+    fs = [f for f in gj('gensen') if f['properties'].get('t') is not None and f['properties']['t'] >= 25]
+    warm = count(tree(coords(fs)), q, km)
+    hot = count(tree(coords([f for f in fs if f['properties']['t'] >= 42])), q, km)
+    return warm, hot
+
+
+def update_onsen():
+    d = json.load(open('data/dev_hotel.json', encoding='utf-8'))
+    f = d['f']
+    if 'on42' not in f:
+        f.insert(f.index('onsen') + 1, 'on42')
+        for r in d['d']: r.insert(f.index('on42'), 0)
+    q = xyz([r[f.index('x')] for r in d['d']], [r[f.index('y')] for r in d['d']])
+    warm, hot = onsen_counts(q)
+    for k, r in enumerate(d['d']):
+        r[f.index('onsen')], r[f.index('on42')] = int(warm[k]), int(hot[k])
+    json.dump(d, open('data/dev_hotel.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    print(len(d['d']), 'michi; onsen/on42 updated')
+
+
 def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     tour = [json.loads(l) for l in open(osm, encoding='utf-8')]
-    by = {k: [(o['x'], o['y']) for o in tour if o['k'] == k] for k in ('hotel', 'sight', 'ski', 'beach', 'onsen')}
+    by = {k: [(o['x'], o['y']) for o in tour if o['k'] == k] for k in ('hotel', 'sight', 'ski', 'beach')}
     print({k: len(v) for k, v in by.items()})
 
     mesh = read_mesh(meshdir)
@@ -180,7 +204,7 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     q = xyz(*np.array(coords(michi)).T)
     sight = count(tree(by['sight'] + by['beach']), q, 15)
     ski = count(tree(by['ski']), q, 30)
-    onsen = count(tree(by['onsen']), q, 15)
+    onsen, on42 = onsen_counts(q)
     golf = count(tree(coords(gj('golf'))), q, 20)
     hotel = count(tree(by['hotel']), q, 10)
     ic, _ = nearest(tree(coords(gj('ic'))), q)
@@ -196,11 +220,11 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     for k, f in enumerate(michi):
         x, y = f['geometry']['coordinates'][:2]
         rows.append([f['properties']['n'], round(x, 5), round(y, 5), mesh[mi[k]][1],
-                     int(sight[k]), int(ski[k]), int(onsen[k]), int(golf[k]), int(hotel[k]),
+                     int(sight[k]), int(ski[k]), int(onsen[k]), int(on42[k]), int(golf[k]), int(hotel[k]),
                      round(float(ic[k]), 1), round(float(gate[k]), 1), round(pop30[k] / 1000, 1), round(pop10[k] / 1000, 1), int(ffd[k] <= 2),
                      # 所在地（国交省の一覧にある都道府県・市町村。OSM の一覧では空）
                      (f['properties'].get('p', '') + ' ' + f['properties'].get('m', '')).strip()])
-    json.dump({'f': ['n', 'x', 'y', 'c', 'sight', 'ski', 'onsen', 'golf', 'hotel', 'ic', 'gate', 'pop', 'pop10', 'ff', 'pl'], 'd': rows},
+    json.dump({'f': ['n', 'x', 'y', 'c', 'sight', 'ski', 'onsen', 'on42', 'golf', 'hotel', 'ic', 'gate', 'pop', 'pop10', 'ff', 'pl'], 'd': rows},
               open('data/dev_hotel.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(len(rows), 'michi; ff', sum(r[-2] for r in rows))
 
@@ -303,4 +327,5 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:6])
+    if sys.argv[1] == 'onsen': update_onsen()
+    else: main(*sys.argv[1:6])
