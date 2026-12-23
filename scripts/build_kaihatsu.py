@@ -8,6 +8,7 @@
   <L01 geojson> <L02 geojson>  国土数値情報 地価公示 L01-26・都道府県地価調査 L02-26（CC BY 4.0）
   data/ の michinoeki・golf・ic・station・passengers・infra（空港）・marriott・muni
 usage: python3 scripts/build_kaihatsu.py osm_tour.jsonl <meshフォルダ> L01-26.geojson L02-26.geojson [道の駅 geojson（省略時 data/michinoeki.geojson）]
+       python3 scripts/build_kaihatsu.py town    … data/dev_town.json・dev_ind.json の「わからない値」と福島の市町村コードだけを直す（作り直さずに済ませるとき）
        python3 scripts/build_kaihatsu.py onsen   … data/dev_hotel.json の onsen・on42 だけを data/gensen.geojson から作り直す
 
 dev_hotel.json: {"f": [列名], "d": [[名前, 経度, 緯度, 市区町村コード, 値...], ...]}
@@ -29,6 +30,10 @@ dev_town.json: {"f": [...], "d": [[メッシュコード, 市区町村コード,
   w40    2025→2040年の15〜64歳人口の増減（%）（2020年の年齢別がないため）
   st     メッシュの中心から一番近い駅までの直線距離（km）
   stv    3km 以内で一番乗降客数の多い駅の1日の乗降客数（なければ 0）と駅名
+         3km 以内に駅はあるが乗降客数がどれも公表されていないときは null（0 と区別する）
+  care   3km 以内の入所できる介護施設（data/care.geojson のうち厚生労働省の一覧の分 g=1。scripts/build_care.py）の数
+  trf    1km 以内で一番多い道路の交通量。交通量のわかる道路がなければ null
+  （null は「わからない」。点数では その材料を使わず、残りの材料だけで平均する）
   lpr    3km 以内（なければ 5km）の住宅地の地価の地点の、5年間（2021→2026年）の変動率の中央値（%）。地点がなければ null
   lpp    同じ地点の価格の中央値（円/㎡）
 """
@@ -38,6 +43,8 @@ import gzip
 import numpy as np
 import shapefile
 from scipy.spatial import cKDTree
+
+from fukushima import fix
 
 R = 6371.0
 
@@ -87,7 +94,7 @@ def read_mesh(folder):
                 continue
             # 市区町村の境にかかるメッシュは "20207_20541" のようにつながっているので、最初の市区町村にする
             g = lambda k: rec[ix[k]] or 0
-            rows.append((rec[ix['MESH_ID']], rec[ix['SHICODE']].split('_')[0], p20, g('PTN_2040'),
+            rows.append((rec[ix['MESH_ID']], fix(rec[ix['SHICODE']].split('_')[0], *mesh_center(rec[ix['MESH_ID']])), p20, g('PTN_2040'),
                          g('PTB_2025'), g('PTB_2040'), g('PTN_2025'),
                          # 65歳以上・75歳以上、20〜39歳（5歳階級 PT04〜PT07）
                          g('PTC_2025'), g('PTC_2040'), g('PTD_2040'),
@@ -156,6 +163,23 @@ def onsen_counts(q, km=15):
     warm = count(tree(coords(fs)), q, km)
     hot = count(tree(coords([f for f in fs if f['properties']['t'] >= 42])), q, km)
     return warm, hot
+
+
+def care_counts(pts, km=3):
+    """3km 以内の入所できる介護施設の数。国土数値情報の分（g なし）は自治体によって欠けているので数えない"""
+    return count(tree(coords([f for f in gj('care') if f['properties'].get('g')])), xyz([p[0] for p in pts], [p[1] for p in pts]), km)
+
+
+def update_unknown():
+    for name in ('town', 'ind'):
+        d = json.load(open(f'data/dev_{name}.json', encoding='utf-8')); f = d['f']; c = f.index('c'); n = [0, 0, 0]
+        for r in d['d']:
+            if r[c] == '07999': r[c] = fix(r[c], *mesh_center(r[0])); n[0] += 1
+            if name == 'town':
+                if r[f.index('stv')][0] == 0 and r[f.index('st')] <= 3: r[f.index('stv')] = [None, '']; n[1] += 1
+                if r[f.index('trf')] == 0: r[f.index('trf')] = None; n[2] += 1
+        json.dump(d, open(f'data/dev_{name}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+        print(name, '07999', n[0], '乗降客数不明', n[1], '交通量不明', n[2])
 
 
 def update_onsen():
@@ -245,7 +269,7 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
     l5 = lpt.query_ball_point(kq, 5)
     # 高齢者施設・商業施設・単身向け賃貸の材料
     hosd, _ = tree(coords(gj('hospitals'))).query(kq)
-    care3 = tree([f['geometry']['coordinates'][:2] for f in gj('care')]).query_ball_point(kq, 3)
+    care3 = care_counts(mc[keep])
     shops = [(o['x'], o['y']) for o in tour if o['k'] == 'shop']
     sht = tree(shops)
     shd, _ = sht.query(kq)
@@ -263,7 +287,7 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
         g40 = round(100 * (p40 / p20 - 1), 1)
         wg = round(100 * (w40 / w25 - 1), 1) if w25 else None
         best = max(pnear[j], key=lambda k: pax[k]['properties']['v'], default=None)
-        stv = [pax[best]['properties']['v'], pax[best]['properties']['n']] if best is not None else [0, '']
+        stv = [pax[best]['properties']['v'], pax[best]['properties']['n']] if best is not None else [None if std[j] <= 3 else 0, '']
         ids = l3[j] or l5[j]
         lpr = round(st.median(lp[k][2] for k in ids), 1) if ids else None
         lpp = int(st.median(lp[k][3] for k in ids)) if ids else None
@@ -272,10 +296,10 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
         ix5 = m5[j]
         p5 = mpop[ix5].sum(); p5f = mp40[ix5].sum()
         univ = len({tour_names['univ'][k] for k in un5[j]})
-        trv = max((trf[k][2] for k in tr1[j]), default=0)
+        trv = max((trf[k][2] for k in tr1[j]), default=None)
         rows.append([code, shi, int(round(p20)), g40, wg, round(float(std[j]), 2), stv, lpr, lpp,
-                     pct(c25, c40), int(round(d40)), round(float(hosd[j]), 2), len(care3[j]), round(float(shd[j]), 2), len(sh2[j]),
-                     round(p5 / 1000, 1), pct(p5, p5f), int(trv), pct(y25, y40), int(round(y25)), univ])
+                     pct(c25, c40), int(round(d40)), round(float(hosd[j]), 2), int(care3[j]), round(float(shd[j]), 2), len(sh2[j]),
+                     round(p5 / 1000, 1), pct(p5, p5f), trv if trv is None else int(trv), pct(y25, y40), int(round(y25)), univ])
     json.dump({'f': ['m', 'c', 'pop', 'g40', 'w40', 'st', 'stv', 'lpr', 'lpp',
                      'e65', 'e75', 'hosp', 'care', 'shop', 'comp', 'pop5', 'g5', 'trf', 'y20', 'y20n', 'univ'], 'd': rows},
               open('data/dev_town.json', 'w'), ensure_ascii=False, separators=(',', ':'))
@@ -328,4 +352,5 @@ def main(osm, meshdir, l01, l02, michi_path='data/michinoeki.geojson'):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'onsen': update_onsen()
+    elif sys.argv[1] == 'town': update_unknown()
     else: main(*sys.argv[1:6])

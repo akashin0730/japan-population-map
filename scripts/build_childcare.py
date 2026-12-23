@@ -23,10 +23,12 @@
 
 usage: python3 scripts/build_childcare.py <定員・申込者.xlsx> <医療費 別紙3.pdf> <出生率 統計表.pdf>
          <住基 2026 年齢.xlsx> <住基 2021 年齢.xlsx> <P04-20.geojson> <P29-23 geojson フォルダ> <1kmメッシュ dbf フォルダ>
+       python3 scripts/build_childcare.py near <P04-20.geojson> <1kmメッシュ dbf フォルダ>   … 近さと総合点だけ計算し直す
 （pdftotext が必要）
 """
 import glob, json, math, re, struct, subprocess, sys
-import openpyxl
+
+from fukushima import fix
 
 MUNI = json.load(open('data/muni.json'))
 PREFS = {v['pref'] for v in MUNI.values()}
@@ -47,6 +49,7 @@ def pdftext(path):
 
 
 def juki(path):
+    import openpyxl
     d = {}
     for r in openpyxl.load_workbook(path, read_only=True).worksheets[0].iter_rows(values_only=True, min_row=4):
         if not r[0] or r[0] == '-' or r[3] != '計': continue
@@ -84,6 +87,7 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
     J26, J21 = juki(j26), juki(j21)
 
     # ---- 1. 保育
+    import openpyxl
     wb = openpyxl.load_workbook(cfa, read_only=True, data_only=True)
     cap = {}
     for r in wb['定員の状況'].iter_rows(values_only=True, min_row=10):
@@ -156,7 +160,23 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
     mig = {c: v for c, v in mig.items() if c in MUNI}
     print('mig', len(mig))
 
-    # ---- 2. 近さ
+    sch = []
+    for fn in glob.glob(f'{p29dir}/**/P29-23_*.geojson', recursive=True):
+        for f in json.load(open(fn))['features']:
+            if str(f['properties']['P29_003']) == '16001': sch.append(tuple(f['geometry']['coordinates']))
+    save(hoiku, near_stats(p04, sch, meshdir), iry, mig, tf, tf_pref)
+
+
+def near_only(p04, meshdir):
+    """近さ（k_near）だけを計算し直し、ほかの指標は data/muni_stats.json の値のまま総合点を出し直す。小学校は data/schools.geojson"""
+    s = json.load(open('data/muni_stats.json'))
+    sch = [tuple(f['geometry']['coordinates']) for f in json.load(open('data/schools.geojson'))['features'] if f['properties']['k'] == 'e']
+    m = lambda k: s[k]['muni']
+    save(m('k_hoiku'), near_stats(p04, sch, meshdir), m('k_iryo'), m('k_mig'), m('k_tfr'), s['k_tfr']['pref'])
+
+
+# ---- 2. 近さ
+def near_stats(p04, sch, meshdir):
     def grid_of(pts):
         g = {}
         for lon, lat in pts: g.setdefault((int(lon * 4), int(lat * 4)), []).append((lon, lat))
@@ -178,10 +198,6 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
         if p['P04_001'] not in (1, 2): continue
         toks = ' '.join(str(p.get(k) or '') for k in ('P04_004', 'P04_005', 'P04_006')).replace('　', ' ').split()
         if any(t in ('小児科', '小', '小児') for t in toks): peds.append(tuple(f['geometry']['coordinates']))
-    sch = []
-    for fn in glob.glob(f'{p29dir}/**/P29-23_*.geojson', recursive=True):
-        for f in json.load(open(fn))['features']:
-            if str(f['properties']['P29_003']) == '16001': sch.append(tuple(f['geometry']['coordinates']))
     print('points peds', len(peds), 'school', len(sch))
     G = {'s': grid_of(sch), 'p': grid_of(peds)}
     acc = {}
@@ -203,7 +219,7 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
             m = r[slice(*off['MESH_ID'])].decode()
             lat = int(m[:2]) / 1.5 + int(m[4]) / 12 + int(m[6]) / 120 + 1 / 240
             lon = int(m[2:4]) + 100 + int(m[5]) / 8 + int(m[7]) / 80 + 1 / 160
-            code = r[slice(*off['SHICODE'])].decode().strip()[:5]
+            code = fix(r[slice(*off['SHICODE'])].decode().strip()[:5], lon, lat)
             a = acc.setdefault(code, [0] * 4)
             if w1 > 0: a[0] += w1; a[1] += w1 * near(G['s'], lon, lat)
             a[2] += w0 + w1 + w2; a[3] += (w0 + w1 + w2) * near(G['p'], lon, lat)
@@ -216,7 +232,11 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
     dist = {c: v for c, v in dist.items() if c in MUNI}
     print('dist', len(dist))
 
-    # ---- 点数
+    return dist
+
+
+# ---- 点数
+def save(hoiku, dist, iry, mig, tf, tf_pref):
     S = {
         'h1': pct({c: o['v'] for c, o in hoiku.items()}, False),
         'h2': pct({c: o['r'] for c, o in hoiku.items() if o['r'] is not None}),
@@ -246,4 +266,5 @@ def main(cfa, iryo, tfr, j26, j21, p04, p29dir, meshdir):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:9])
+    if sys.argv[1] == 'near': near_only(*sys.argv[2:4])
+    else: main(*sys.argv[1:9])
