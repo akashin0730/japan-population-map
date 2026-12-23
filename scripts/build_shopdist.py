@@ -15,6 +15,8 @@ import glob, gzip, json, math, struct, sys
 from pmtiles.reader import Reader, MmapSource, all_tiles
 import mapbox_vector_tile as mvt
 
+from fukushima import fix
+
 
 def shops(path):
     r = Reader(MmapSource(open(path, 'rb')))
@@ -72,7 +74,7 @@ def main(pm, meshdir):
             m = r[slice(*off['MESH_ID'])].decode()
             lat = int(m[:2]) / 1.5 + int(m[4]) / 12 + int(m[6]) / 120 + 1 / 240
             lon = int(m[2:4]) + 100 + int(m[5]) / 8 + int(m[7]) / 80 + 1 / 160
-            code = r[slice(*off['SHICODE'])].decode().strip()[:5]
+            code = fix(r[slice(*off['SHICODE'])].decode().strip()[:5], lon, lat)
             d = near(lon, lat)
             a = acc.setdefault(code, [0, 0, 0])
             a[0] += pop; a[1] += pop * d; a[2] += pop if d <= 1 else 0

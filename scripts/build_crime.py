@@ -4,7 +4,7 @@
   ひったくり・車上ねらい・部品ねらい・自動販売機ねらい・自動車盗・オートバイ盗・自転車盗 の7手口を、
   都道府県ごとに年ごとのCSVで公開している（全国共通の項目: 罪名, 手口, …, 市区町村コード, 都道府県, 市区町村, 町丁目, 発生年月日, …）。
   空き巣・強盗などは含まれない。都道府県ごとに一番新しい年（1年分）を使う。
-  取り込んだ都道府県と各警察のページの URL は about.html の出典表に一覧がある（2026年12月時点で19都府県）。
+  取り込んだ都道府県と各警察のページの URL は about.html の出典表に一覧がある（2026年12月時点で44都道府県）。
 
 使い方: python3 build_crime.py <rawdir>   （rawdir/<都道府県コード2桁>/*.csv）
   → data/muni_stats.json の crime: muni[code] = {v: 人口千人あたり件数, n: 件数, k: 手口別件数(7), y: 年}
@@ -96,7 +96,10 @@ def main(rawdir):
         cnt = collections.defaultdict(lambda: [0] * 7)
         whole = {}
         for k, code, city, cho in years[y]:
-            if code not in muni:
+            # 先頭の 0 が落ちたコードがある（北海道岩見沢市 012106 → 12106 は千葉市緑区と同じになる）。
+            # 県が合わなければ 0 を補い、それでも合わなければ市区町村の名前で探す
+            if code[:2] != pp: code = ('0' + code)[:5]
+            if code[:2] != pp or code not in muni:
                 pref = next((o['pref'] for o in muni.values() if o['code'][:2] == pp), '')
                 cands = byname.get((pref, city)) or byname.get((pref, re.sub(r'^.+?郡', '', city)))
                 if cands: code = cands[0]

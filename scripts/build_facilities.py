@@ -1,17 +1,16 @@
-"""医療・介護・学校の点と、救急病院までの距離 → data/*.geojson, data/muni_stats.json の "er"
+"""医療・学校の点と、救急病院までの距離 → data/*.geojson, data/muni_stats.json の "er"
 
 入力（国土数値情報、いずれも CC BY 4.0）
   P04-20  医療機関（2020年）           https://nlftp.mlit.go.jp/ksj/gml/data/P04/P04-20/P04-20_GML.zip
-  P14-23  福祉施設（2023年、一部制限） https://nlftp.mlit.go.jp/ksj/gml/data/P14/P14-23/P14-23_GML.zip
   P29-21 / P29-23 学校（2021・2023年） https://nlftp.mlit.go.jp/ksj/gml/data/P29/P29-23/P29-23_<県>_GML.zip
   将来推計人口 1km メッシュ（2024年、2020年の人口 PTN_2020 を使う）の dbf
-usage: python3 scripts/build_facilities.py <P04-20.geojson> <P14 の geojson があるフォルダ> <P29 の geojson があるフォルダ> <1km メッシュ dbf のフォルダ>
-
-福祉施設は「都道府県、政令指定都市、中核市ごとの利用条件（令和5年度）」で商用利用できないとされた
-地域・施設を除く: 和歌山県・岩手県・福岡県は全体、堺市・豊中市・東大阪市・岡崎市・明石市も除く。
-載せるのは入所できる高齢者施設（特養・老健・介護医療院・有料老人ホーム・養護・軽費老人ホーム）だけ。
+usage: python3 scripts/build_facilities.py <P04-20.geojson> <P29 の geojson があるフォルダ> <1km メッシュ dbf のフォルダ>
+       python3 scripts/build_facilities.py er <1km メッシュ dbf のフォルダ>   … 救急病院までの距離だけ（data/hospitals.geojson から）
+介護施設は scripts/build_care.py
 """
 import glob, json, math, struct, sys
+
+from fukushima import fix
 
 R = lambda v: round(v, 5)
 
@@ -25,7 +24,7 @@ def pt(lon, lat, props):
     return {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [R(lon), R(lat)]}, 'properties': props}
 
 
-def main(p04, p14dir, p29dir, meshdir):
+def main(p04, p29dir, meshdir):
     # ---- 病院（医療機関分類 1）。救急告示病院（P04_009=1）、災害拠点病院（P04_010=1 基幹, 2 地域）
     hosp = []
     for f in json.load(open(p04))['features']:
@@ -37,7 +36,12 @@ def main(p04, p14dir, p29dir, meshdir):
         if p['P04_010'] in (1, 2): q['d'] = p['P04_010']
         hosp.append(pt(lon, lat, q))
     fc(hosp, 'data/hospitals.geojson')
+    er_stats(meshdir)
+    schools(p29dir)
 
+
+def er_stats(meshdir):
+    hosp = json.load(open('data/hospitals.geojson'))['features']
     # ---- 救急病院までの距離: 1km メッシュの中心から一番近い救急告示病院までの直線距離を、2020年の人口で平均
     er = [(f['geometry']['coordinates'][0], f['geometry']['coordinates'][1]) for f in hosp if f['properties'].get('e')]
     grid = {}
@@ -72,7 +76,7 @@ def main(p04, p14dir, p29dir, meshdir):
             m = r[slice(*off['MESH_ID'])].decode()
             lat = int(m[:2]) / 1.5 + int(m[4]) / 12 + int(m[6]) / 120 + 1 / 240
             lon = int(m[2:4]) + 100 + int(m[5]) / 8 + int(m[7]) / 80 + 1 / 160
-            code = r[slice(*off['SHICODE'])].decode().strip()[:5]
+            code = fix(r[slice(*off['SHICODE'])].decode().strip()[:5], lon, lat)
             d = near(lon, lat)
             a = acc.setdefault(code, [0, 0, 0])
             a[0] += pop; a[1] += pop * d; a[2] += pop if d > 10 else 0
@@ -89,21 +93,8 @@ def main(p04, p14dir, p29dir, meshdir):
     json.dump(stats, open('data/muni_stats.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print('er muni', len(em))
 
-    # ---- 介護（入所できる高齢者施設）
-    NG_PREF = {'30', '03', '40'}
-    NG_CITY = ('2714', '27203', '27227', '23202', '28203')  # 堺市（区を含む）・豊中市・東大阪市・岡崎市・明石市
-    KIND = {'991001': 't', '991002': 't', '991003': 't', '991004': 'r', '991005': 'i', '991006': 'i',
-            '990701': 'y', '990702': 's', '020101': 'k', '020102': 'k', '020201': 'k', '020202': 'k', '020203': 'k', '020204': 'k'}
-    care = []
-    for fn in glob.glob(f'{p14dir}/**/*.geojson', recursive=True):
-        for f in json.load(open(fn))['features']:
-            p = f['properties']; code = str(p['P14_003'])
-            k = KIND.get(str(p['P14_007']))
-            if not k or code[:2] in NG_PREF or code.startswith(NG_CITY): continue
-            lon, lat = f['geometry']['coordinates']
-            care.append(pt(lon, lat, {'n': p['P14_008'], 'k': k}))
-    fc(care, 'data/care.geojson')
 
+def schools(p29dir):
     # ---- 学校（小・中・義務教育・中等教育・高校）と、2021→2023年でなくなった学校
     K = {'16001': 'e', '16002': 'j', '16014': 'g', '16003': 'h', '16004': 'h'}
     def load(y):
@@ -133,4 +124,5 @@ def main(p04, p14dir, p29dir, meshdir):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:5])
+    if sys.argv[1] == 'er': er_stats(sys.argv[2])
+    else: main(*sys.argv[1:4])
