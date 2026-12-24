@@ -157,3 +157,12 @@ tippecanoe -f -o tiles/chome.pmtiles -Z13 -z13 --no-tile-size-limit -S 2 --detec
 ```
 tippecanoe -f -o tiles/chome_lbl.pmtiles -l cl -Z11 -z12 -r1 -y n -y p --no-tile-size-limit <出力>/chome_pt.geojsonl
 ```
+
+## 行って、帰れる？（kaeri.html）
+
+車がなくても、病院・スーパーへバスで行って、その日のうちに帰ってこられるかを、全国の時刻表オープンデータから 500m メッシュごとに調べたページ。公共交通オープンデータチャレンジ2026 への応募作品。
+
+- データの取得: `python3 scripts/fetch_gtfs.py <保存先>`（GTFSデータリポジトリと、公共交通オープンデータセンターのうち登録なしで使え営利利用もできるもの）
+- 計算: `python3 scripts/build_kaeri.py <保存先> <500m_mesh_2024_SHP.zip> <P11-22 のフォルダ>` → `tiles/kaeri.pmtiles`, `data/kaeri/`
+- 調べ方の条件（歩く距離・滞在時間・時間帯）と区分 0〜8 の意味は `scripts/build_kaeri.py` の先頭にある
+- 時刻表は 2027年1月18日の週（ない路線は 2026年11〜12月の週）。更新するときは `WEEKS` を変えて作り直す

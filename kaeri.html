@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>行って、帰れる？｜バスで病院・スーパーへ行き、その日に帰れる町の地図</title>
+<meta name="description" content="車がなくても、病院やスーパーへバスで行って、その日のうちに帰ってこられるか。全国の時刻表オープンデータから500mごとに調べた地図です。">
+<meta property="og:title" content="行って、帰れる？">
+<meta property="og:description" content="車がなくても、病院やスーパーへ行って帰ってこられるか。全国の時刻表オープンデータから500mごとに調べた地図。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="kaeri.css?v=1">
+</head>
+<body>
+<div id="map" aria-label="地図"></div>
+<main id="panel">
+  <header>
+    <h1>行って、帰れる？</h1>
+    <div class="seg" role="group" aria-label="行き先">
+      <button type="button" data-p="h" aria-pressed="true">病院へ</button>
+      <button type="button" data-p="s" aria-pressed="false">スーパーへ</button>
+    </div>
+    <div class="find">
+      <select id="pref" aria-label="都道府県"><option value="">都道府県</option></select>
+      <select id="muni" aria-label="市区町村" disabled><option value="">市区町村</option></select>
+      <button type="button" id="here">現在地</button>
+    </div>
+  </header>
+  <section id="out" aria-live="polite"></section>
+</main>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="kaeri.js?v=1"></script>
+</body>
+</html>
